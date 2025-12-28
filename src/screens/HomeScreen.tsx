@@ -8,29 +8,58 @@ import {
     StatusBar,
     Platform,
 } from 'react-native';
-import { Text, Card, Avatar, useTheme, ProgressBar, Surface } from 'react-native-paper';
+import {
+    Text,
+    Card,
+    Avatar,
+    useTheme,
+    ProgressBar,
+    Surface,
+} from 'react-native-paper';
 import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
 import GoogleFit, { BucketUnit } from 'react-native-google-fit';
 import ProgressRing from '../components/ProgressRing';
 import StatCard from '../components/StatCard';
-import { getUserGoals } from '../utils/storage';
+import { getUserGoals, getUserProfile } from '../utils/storage';
+import { useAppTheme } from '../context/ThemeContext';
 
 const HomeScreen = () => {
     const theme = useTheme();
+    const { isDarkMode } = useAppTheme();
+    const [profile, setProfile] = useState({ name: '', age: '', weight: '' });
     const [dailySteps, setDailySteps] = useState(0);
     const [dailyDistance, setDailyDistance] = useState(0);
     const [dailyCalories, setDailyCalories] = useState(0);
     const [goals, setGoals] = useState({ steps: 10000, calories: 500 });
     const [refreshing, setRefreshing] = useState(false);
 
+
+    useEffect(() => {
+        const loadData = async () => {
+            const p = await getUserProfile();
+            const g = await getUserGoals();
+            setProfile({ name: p.name, age: p.age.toString(), weight: p.weight.toString() });
+            setGoals({ steps: g.steps.toString(), calories: g.calories.toString() });
+        };
+        loadData();
+    }, []);
+
     const fetchData = useCallback(async () => {
         const userGoals = await getUserGoals();
         setGoals(userGoals);
 
         const now = new Date();
-        const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+        const startOfDay = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate(),
+            0,
+            0,
+            0,
+            0,
+        );
 
         const options = {
             startDate: startOfDay.toISOString(),
@@ -44,23 +73,35 @@ const HomeScreen = () => {
         try {
             const stepResults = await GoogleFit.getDailyStepCountSamples(options);
             if (stepResults && stepResults.length > 0) {
-                const mergedSource = stepResults.find(s => s.source === 'com.google.android.gms:merge_step_deltas');
-                const estimatedSource = stepResults.find(s => s.source === 'com.google.android.gms:estimated_steps');
+                const mergedSource = stepResults.find(
+                    s => s.source === 'com.google.android.gms:merge_step_deltas',
+                );
+                const estimatedSource = stepResults.find(
+                    s => s.source === 'com.google.android.gms:estimated_steps',
+                );
                 const chosenSource = mergedSource || estimatedSource || stepResults[0];
-                const total = (chosenSource && chosenSource.steps)
-                    ? chosenSource.steps.reduce((acc, curr) => acc + (curr.value || 0), 0)
-                    : 0;
+                const total =
+                    chosenSource && chosenSource.steps
+                        ? chosenSource.steps.reduce(
+                            (acc, curr) => acc + (curr.value || 0),
+                            0,
+                        )
+                        : 0;
                 setDailySteps(total);
             }
 
             const distanceResults = await GoogleFit.getDailyDistanceSamples(options);
             if (distanceResults && distanceResults.length > 0) {
-                setDailyDistance(distanceResults.reduce((acc, curr) => acc + (curr.distance || 0), 0));
+                setDailyDistance(
+                    distanceResults.reduce((acc, curr) => acc + (curr.distance || 0), 0),
+                );
             }
 
             const calorieResults = await GoogleFit.getDailyCalorieSamples(options);
             if (calorieResults && calorieResults.length > 0) {
-                setDailyCalories(calorieResults.reduce((acc, curr) => acc + (curr.calorie || 0), 0));
+                setDailyCalories(
+                    calorieResults.reduce((acc, curr) => acc + (curr.calorie || 0), 0),
+                );
             }
         } catch (err) {
             console.error('Error in fetchData:', err);
@@ -85,44 +126,131 @@ const HomeScreen = () => {
     };
 
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        <SafeAreaView
+            style={[styles.container, { backgroundColor: theme.colors.background }]}>
             <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} />
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
-            >
-                <Animated.View entering={FadeInDown.duration(800)} style={styles.header}>
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
+                        tintColor={theme.colors.primary}
+                    />
+                }>
+                <Animated.View
+                    entering={FadeInDown.duration(800)}
+                    style={styles.header}>
                     <View>
-                        <Text variant="headlineMedium" style={styles.greeting}>{getTimeGreeting()}, Milan</Text>
-                        <Text variant="bodyLarge" style={styles.subtitle}>Let's smash your goals today!</Text>
+                        <Text
+                            variant="headlineMedium"
+                            style={[
+                                styles.greeting,
+                                { color: isDarkMode ? '#FFFFFF' : '#1E293B' },
+                            ]}>
+                            {getTimeGreeting()}, Milan
+                        </Text>
+                        <Text
+                            variant="bodyLarge"
+                            style={[
+                                styles.subtitle,
+                                {
+                                    color: isDarkMode
+                                        ? 'rgba(255, 255, 255, 0.7)'
+                                        : 'rgba(0, 0, 0, 0.7)',
+                                },
+                            ]}>
+                            Let's smash your goals today!
+                        </Text>
                     </View>
-                    <Avatar.Image size={50} source={{ uri: 'https://i.pravatar.cc/150?u=milan' }} />
+                    <Avatar.Text size={40} label={profile.name.substring(0, 1).toUpperCase() || 'MK'} style={styles.avatar} />
                 </Animated.View>
 
-                <Animated.View entering={FadeInDown.delay(200).duration(800)} style={styles.mainCardContainer}>
-                    <Surface style={styles.mainCard} elevation={2}>
+                <Animated.View
+                    entering={FadeInDown.delay(200).duration(800)}
+                    style={styles.mainCardContainer}>
+                    <Surface
+                        style={[styles.mainCard, { backgroundColor: theme.colors.surface }]}
+                        elevation={2}>
                         <View style={styles.progressRingWrapper}>
                             <ProgressRing
                                 progress={dailySteps / goals.steps}
                                 size={200}
                                 strokeWidth={16}
                                 color={theme.colors.primary}
-                                backgroundColor={theme.dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'}
+                                backgroundColor={
+                                    isDarkMode
+                                        ? 'rgba(255, 255, 255, 0.05)'
+                                        : 'rgba(0, 0, 0, 0.05)'
+                                }
                                 label="Steps"
                                 value={dailySteps.toLocaleString()}
                             />
                         </View>
-                        <View style={styles.mainStatsRow}>
+                        <View
+                            style={[
+                                styles.mainStatsRow,
+                                {
+                                    borderTopColor: isDarkMode
+                                        ? 'rgba(255, 255, 255, 0.05)'
+                                        : 'rgba(0, 0, 0, 0.05)',
+                                },
+                            ]}>
                             <View style={styles.mainStatItem}>
                                 <MaterialCommunityIcons name="fire" size={24} color="#F43F5E" />
-                                <Text style={styles.mainStatValue}>{dailyCalories.toFixed(0)}</Text>
-                                <Text style={styles.mainStatLabel}>kcal</Text>
+                                <Text
+                                    style={[
+                                        styles.mainStatValue,
+                                        { color: isDarkMode ? '#FFFFFF' : '#1E293B' },
+                                    ]}>
+                                    {dailyCalories.toFixed(0)}
+                                </Text>
+                                <Text
+                                    style={[
+                                        styles.mainStatLabel,
+                                        {
+                                            color: isDarkMode
+                                                ? 'rgba(255, 255, 255, 0.5)'
+                                                : 'rgba(0, 0, 0, 0.5)',
+                                        },
+                                    ]}>
+                                    kcal
+                                </Text>
                             </View>
-                            <View style={styles.divider} />
+                            <View
+                                style={[
+                                    styles.divider,
+                                    {
+                                        backgroundColor: isDarkMode
+                                            ? 'rgba(255, 255, 255, 0.1)'
+                                            : 'rgba(0, 0, 0, 0.1)',
+                                    },
+                                ]}
+                            />
                             <View style={styles.mainStatItem}>
-                                <MaterialCommunityIcons name="map-marker-distance" size={24} color="#3B82F6" />
-                                <Text style={styles.mainStatValue}>{(dailyDistance / 1000).toFixed(2)}</Text>
-                                <Text style={styles.mainStatLabel}>km</Text>
+                                <MaterialCommunityIcons
+                                    name="map-marker-distance"
+                                    size={24}
+                                    color={theme.colors.secondary}
+                                />
+                                <Text
+                                    style={[
+                                        styles.mainStatValue,
+                                        { color: isDarkMode ? '#FFFFFF' : '#1E293B' },
+                                    ]}>
+                                    {(dailyDistance / 1000).toFixed(2)}
+                                </Text>
+                                <Text
+                                    style={[
+                                        styles.mainStatLabel,
+                                        {
+                                            color: isDarkMode
+                                                ? 'rgba(255, 255, 255, 0.5)'
+                                                : 'rgba(0, 0, 0, 0.5)',
+                                        },
+                                    ]}>
+                                    km
+                                </Text>
                             </View>
                         </View>
                     </Surface>
@@ -135,13 +263,22 @@ const HomeScreen = () => {
                         <Card.Content>
                             <View style={styles.detailHeader}>
                                 <View style={styles.detailIconBg}>
-                                    <MaterialCommunityIcons name="walk" size={24} color={theme.colors.primary} />
+                                    <MaterialCommunityIcons
+                                        name="walk"
+                                        size={24}
+                                        color={theme.colors.primary}
+                                    />
                                 </View>
                                 <View style={styles.detailTextContainer}>
                                     <Text variant="titleMedium">Step Goal</Text>
-                                    <Text variant="bodySmall">{dailySteps.toLocaleString()} / {goals.steps.toLocaleString()} steps</Text>
+                                    <Text variant="bodySmall">
+                                        {dailySteps.toLocaleString()} /{' '}
+                                        {goals.steps.toLocaleString()} steps
+                                    </Text>
                                 </View>
-                                <Text variant="titleLarge" style={{ color: theme.colors.primary }}>
+                                <Text
+                                    variant="titleLarge"
+                                    style={{ color: theme.colors.primary }}>
                                     {Math.min(100, Math.round((dailySteps / goals.steps) * 100))}%
                                 </Text>
                             </View>
@@ -158,15 +295,29 @@ const HomeScreen = () => {
                     <Card style={styles.detailCard}>
                         <Card.Content>
                             <View style={styles.detailHeader}>
-                                <View style={[styles.detailIconBg, { backgroundColor: 'rgba(244, 63, 94, 0.1)' }]}>
-                                    <MaterialCommunityIcons name="fire" size={24} color="#F43F5E" />
+                                <View
+                                    style={[
+                                        styles.detailIconBg,
+                                        { backgroundColor: 'rgba(244, 63, 94, 0.1)' },
+                                    ]}>
+                                    <MaterialCommunityIcons
+                                        name="fire"
+                                        size={24}
+                                        color="#F43F5E"
+                                    />
                                 </View>
                                 <View style={styles.detailTextContainer}>
                                     <Text variant="titleMedium">Calorie Burn</Text>
-                                    <Text variant="bodySmall">{dailyCalories.toFixed(0)} / {goals.calories} kcal</Text>
+                                    <Text variant="bodySmall">
+                                        {dailyCalories.toFixed(0)} / {goals.calories} kcal
+                                    </Text>
                                 </View>
                                 <Text variant="titleLarge" style={{ color: '#F43F5E' }}>
-                                    {Math.min(100, Math.round((dailyCalories / goals.calories) * 100))}%
+                                    {Math.min(
+                                        100,
+                                        Math.round((dailyCalories / goals.calories) * 100),
+                                    )}
+                                    %
                                 </Text>
                             </View>
                             <ProgressBar
@@ -275,6 +426,10 @@ const styles = StyleSheet.create({
     progressBar: {
         height: 8,
         borderRadius: 4,
+    },
+    avatar: {
+        marginBottom: 16,
+        backgroundColor: '#2DD4BF',
     },
 });
 
