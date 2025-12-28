@@ -15,6 +15,7 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
 import { getExerciseById, getExerciseImageSource, searchYouTubeVideos } from '../services/exerciseApi';
+import Shimmer from '../components/Shimmer';
 
 const { width } = Dimensions.get('window');
 
@@ -87,9 +88,7 @@ const ExerciseDetailScreen = ({ route, navigation }: any) => {
     const renderHeader = () => (
         <Surface style={styles.imageContainer} elevation={0}>
             {imageLoading ? (
-                <View style={styles.center}>
-                    <ActivityIndicator color={theme.colors.primary} />
-                </View>
+                <Shimmer width="100%" height="100%" />
             ) : (
                 <Image
                     source={exerciseImageSource}

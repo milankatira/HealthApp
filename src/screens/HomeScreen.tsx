@@ -19,11 +19,11 @@ import {
 import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
-import GoogleFit, { BucketUnit } from 'react-native-google-fit';
 import ProgressRing from '../components/ProgressRing';
 import StatCard from '../components/StatCard';
 import { getUserGoals, getUserProfile } from '../utils/storage';
 import { useAppTheme } from '../context/ThemeContext';
+import stepCounter from '../services/stepCounter';
 
 const HomeScreen = () => {
     const theme = useTheme();
@@ -35,77 +35,48 @@ const HomeScreen = () => {
     const [goals, setGoals] = useState({ steps: 10000, calories: 500 });
     const [refreshing, setRefreshing] = useState(false);
 
-
     useEffect(() => {
         const loadData = async () => {
             const p = await getUserProfile();
             const g = await getUserGoals();
-            setProfile({ name: p.name, age: p.age.toString(), weight: p.weight.toString() });
+            setProfile({
+                name: p.name,
+                age: p.age.toString(),
+                weight: p.weight.toString(),
+            });
             setGoals({ steps: g.steps.toString(), calories: g.calories.toString() });
+
+            // Initialize step counter
+            await stepCounter.initialize();
+
+            // Set up listener for real-time updates
+            stepCounter.onStepCountUpdate(data => {
+                setDailySteps(data.steps);
+                setDailyDistance(data.distance);
+                setDailyCalories(data.calories);
+            });
         };
+
         loadData();
+
+        // Cleanup on unmount
+        return () => {
+            stepCounter.removeStepCountListener();
+        };
     }, []);
 
     const fetchData = useCallback(async () => {
         const userGoals = await getUserGoals();
         setGoals(userGoals);
 
-        const now = new Date();
-        const startOfDay = new Date(
-            now.getFullYear(),
-            now.getMonth(),
-            now.getDate(),
-            0,
-            0,
-            0,
-            0,
-        );
+        // Get today's stats from our step counter
+        const todayStats = await stepCounter.getTodayStats();
 
-        const options = {
-            startDate: startOfDay.toISOString(),
-            endDate: now.toISOString(),
-            bucketUnit: BucketUnit.DAY,
-            bucketInterval: 1,
-        };
+        console.log("Today's step data:", todayStats);
 
-        if (!GoogleFit.isAuthorized) return;
-
-        try {
-            const stepResults = await GoogleFit.getDailyStepCountSamples(options);
-            if (stepResults && stepResults.length > 0) {
-                const mergedSource = stepResults.find(
-                    s => s.source === 'com.google.android.gms:merge_step_deltas',
-                );
-                const estimatedSource = stepResults.find(
-                    s => s.source === 'com.google.android.gms:estimated_steps',
-                );
-                const chosenSource = mergedSource || estimatedSource || stepResults[0];
-                const total =
-                    chosenSource && chosenSource.steps
-                        ? chosenSource.steps.reduce(
-                            (acc, curr) => acc + (curr.value || 0),
-                            0,
-                        )
-                        : 0;
-                setDailySteps(total);
-            }
-
-            const distanceResults = await GoogleFit.getDailyDistanceSamples(options);
-            if (distanceResults && distanceResults.length > 0) {
-                setDailyDistance(
-                    distanceResults.reduce((acc, curr) => acc + (curr.distance || 0), 0),
-                );
-            }
-
-            const calorieResults = await GoogleFit.getDailyCalorieSamples(options);
-            if (calorieResults && calorieResults.length > 0) {
-                setDailyCalories(
-                    calorieResults.reduce((acc, curr) => acc + (curr.calorie || 0), 0),
-                );
-            }
-        } catch (err) {
-            console.error('Error in fetchData:', err);
-        }
+        setDailySteps(todayStats.steps);
+        setDailyDistance(parseFloat(todayStats.distance) * 1000); // Convert km to meters for internal use
+        setDailyCalories(todayStats.calories);
     }, []);
 
     useEffect(() => {
@@ -163,7 +134,11 @@ const HomeScreen = () => {
                             Let's smash your goals today!
                         </Text>
                     </View>
-                    <Avatar.Text size={40} label={profile.name.substring(0, 1).toUpperCase() || 'MK'} style={styles.avatar} />
+                    <Avatar.Text
+                        size={40}
+                        label={profile.name.substring(0, 1).toUpperCase() || 'MK'}
+                        style={styles.avatar}
+                    />
                 </Animated.View>
 
                 <Animated.View

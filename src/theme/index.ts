@@ -20,8 +20,18 @@ export const lightTheme = {
     secondary: COLORS.secondary,
     background: COLORS.backgroundLight,
     surface: COLORS.surfaceLight,
+    onSurface: '#1E293B', // Dark slate for text
+    onSurfaceVariant: '#64748B', // Muted slate for secondary text
     text: COLORS.textLight,
-    outline: 'rgba(0, 0, 0, 0.1)',
+    outline: 'rgba(0, 0, 0, 0.12)',
+    elevation: {
+      level0: 'transparent',
+      level1: '#FFFFFF',
+      level2: '#F8FAFC',
+      level3: '#F1F5F9',
+      level4: '#E2E8F0',
+      level5: '#CBD5E1'
+    }
   },
 };
 
