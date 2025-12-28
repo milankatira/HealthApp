@@ -1,12 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { StyleSheet, View, Text, SafeAreaView, ScrollView, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, SafeAreaView, ScrollView, RefreshControl, Platform } from 'react-native';
+import { Text, Card, useTheme, Surface, IconButton, Divider } from 'react-native-paper';
+import Animated, { FadeInDown, FadeInUp, Layout, SlideInRight } from 'react-native-reanimated';
+import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+const MaterialCommunityIcons = _MaterialCommunityIcons as any;
 import GoogleFit, { BucketUnit } from 'react-native-google-fit';
 import { getUserGoals } from '../utils/storage';
 
 const ProgressScreen = () => {
+    const theme = useTheme();
     const [weeklyData, setWeeklyData] = useState<any[]>([]);
     const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
     const [goals, setGoals] = useState({ steps: 10000, calories: 500 });
+    const [refreshing, setRefreshing] = useState(false);
 
     const fetchWeeklyData = useCallback(async () => {
         const userGoals = await getUserGoals();
@@ -39,6 +45,12 @@ const ProgressScreen = () => {
 
     useEffect(() => {
         fetchWeeklyData();
+    }, [fetchWeeklyData]);
+
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
+        await fetchWeeklyData();
+        setRefreshing(false);
     }, [fetchWeeklyData]);
 
     const getDayName = (date: Date) => {
@@ -74,7 +86,7 @@ const ProgressScreen = () => {
     // Achievements calculation
     const isGoalGetter = today.achieved;
     const isApexWalker = today.value >= goals.steps * 1.5;
-    const isStreakAchieved = dailyStats.slice(4, 7).every(day => day.achieved); // Last 3 days
+    const isStreakAchieved = dailyStats.slice(4, 7).every(day => day.achieved);
 
     const renderChart = () => {
         const peakSteps = Math.max(...dailyStats.map(d => d.value));
@@ -90,28 +102,25 @@ const ProgressScreen = () => {
                     return (
                         <View key={index} style={styles.barColumn}>
                             {isSelected && (
-                                <View style={styles.tooltip}>
+                                <Animated.View entering={FadeInUp} style={styles.tooltip}>
                                     <Text style={styles.tooltipText}>{day.value.toLocaleString()}</Text>
-                                </View>
+                                </Animated.View>
                             )}
-                            <TouchableOpacity
-                                activeOpacity={0.7}
-                                onPressIn={() => setSelectedDayIndex(index)}
-                                onPressOut={() => setSelectedDayIndex(null)}
-                                style={[styles.barTouchable, { height: 150 }]}
-                            >
-                                <View style={[
-                                    styles.bar,
-                                    {
-                                        height: Math.max(6, barHeight),
-                                        backgroundColor: isToday || isSelected ? '#A855F7' : 'rgba(168, 85, 247, 0.4)',
-                                        shadowOpacity: isSelected ? 0.5 : 0,
-                                        shadowRadius: 5,
-                                        elevation: isSelected ? 3 : 0,
-                                    }
-                                ]} />
-                            </TouchableOpacity>
-                            <Text style={[styles.barLabel, isToday && styles.todayLabel]}>{day.dayName}</Text>
+                            <View style={[styles.barTouchable, { height: 150 }]}>
+                                <Animated.View
+                                    entering={FadeInUp.delay(index * 100).duration(800)}
+                                    style={[
+                                        styles.bar,
+                                        {
+                                            height: Math.max(8, barHeight),
+                                            backgroundColor: isToday || isSelected ? theme.colors.primary : 'rgba(45, 212, 191, 0.2)',
+                                        }
+                                    ]}
+                                />
+                            </View>
+                            <Text style={[styles.barLabel, isToday && { color: theme.colors.primary, fontWeight: 'bold' }]}>
+                                {day.dayName}
+                            </Text>
                         </View>
                     );
                 })}
@@ -120,32 +129,49 @@ const ProgressScreen = () => {
     };
 
     return (
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
             <View style={styles.header}>
-                <Text style={styles.title}>Weekly Progress</Text>
-                <Text style={styles.subtitle}>Your activity over the last 7 days</Text>
+                <Text variant="headlineMedium" style={styles.title}>Weekly Progress</Text>
+                <Text variant="bodyMedium" style={styles.subtitle}>Your activity over the last 7 days</Text>
             </View>
 
-            <ScrollView contentContainerStyle={styles.scrollContent}>
-                <View style={styles.chartContainer}>
-                    {renderChart()}
-                </View>
+            <ScrollView
+                contentContainerStyle={styles.scrollContent}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
+            >
+                <Animated.View entering={FadeInDown.duration(800)} style={styles.chartCardWrapper}>
+                    <Surface style={styles.chartCard} elevation={2}>
+                        <View style={styles.chartHeader}>
+                            <Text variant="titleMedium">Step Activity</Text>
+                            <IconButton icon="information-outline" size={20} onPress={() => { }} />
+                        </View>
+                        {renderChart()}
+                    </Surface>
+                </Animated.View>
 
                 <View style={styles.statsSection}>
-                    <Text style={styles.sectionTitle}>Achievements</Text>
+                    <Text variant="titleLarge" style={styles.sectionTitle}>Achievements</Text>
                     <View style={styles.badgeRow}>
-                        <View style={[styles.badge, !isGoalGetter && styles.badgeUnearned]}>
-                            <Text style={[styles.badgeEmoji, !isGoalGetter && styles.emojiUnearned]}>💎</Text>
-                            <Text style={styles.badgeLabel}>Goal Getter</Text>
-                        </View>
-                        <View style={[styles.badge, !isStreakAchieved && styles.badgeUnearned]}>
-                            <Text style={[styles.badgeEmoji, !isStreakAchieved && styles.emojiUnearned]}>🔥</Text>
-                            <Text style={styles.badgeLabel}>3 Day Streak</Text>
-                        </View>
-                        <View style={[styles.badge, !isApexWalker && styles.badgeUnearned]}>
-                            <Text style={[styles.badgeEmoji, !isApexWalker && styles.emojiUnearned]}>�</Text>
-                            <Text style={styles.badgeLabel}>Apex Walker</Text>
-                        </View>
+                        <AchievementBadge
+                            earned={isGoalGetter}
+                            icon="diamond-stone"
+                            label="Goal Getter"
+                            delay={400}
+                        />
+                        <AchievementBadge
+                            earned={isStreakAchieved}
+                            icon="fire"
+                            label="3 Day Streak"
+                            color="#F43F5E"
+                            delay={600}
+                        />
+                        <AchievementBadge
+                            earned={isApexWalker}
+                            icon="rocket-launch"
+                            label="Apex Walker"
+                            color="#A855F7"
+                            delay={800}
+                        />
                     </View>
                 </View>
             </ScrollView>
@@ -153,47 +179,76 @@ const ProgressScreen = () => {
     );
 };
 
+interface AchievementBadgeProps {
+    earned: boolean;
+    icon: string;
+    label: string;
+    color?: string;
+    delay: number;
+}
+
+const AchievementBadge = ({ earned, icon, label, color, delay }: AchievementBadgeProps) => {
+    const theme = useTheme();
+    const activeColor = color || theme.colors.primary;
+
+    return (
+        <Animated.View entering={SlideInRight.delay(delay).springify()} style={styles.badgeWrapper}>
+            <Surface style={[styles.badge, !earned && styles.badgeUnearned]} elevation={earned ? 2 : 0}>
+                <MaterialCommunityIcons
+                    name={icon}
+                    size={32}
+                    color={earned ? activeColor : 'rgba(255, 255, 255, 0.2)'}
+                />
+                <Text variant="labelSmall" style={[styles.badgeLabel, !earned && { opacity: 0.4 }]}>{label}</Text>
+            </Surface>
+        </Animated.View>
+    );
+};
+
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#0F172A',
     },
     header: {
-        padding: 20,
-        marginTop: 10,
+        padding: 24,
+        paddingTop: Platform.OS === 'ios' ? 20 : 60,
     },
     title: {
-        fontSize: 28,
-        fontWeight: 'bold',
+        fontWeight: '900',
         color: '#FFFFFF',
     },
     subtitle: {
-        fontSize: 16,
-        color: 'rgba(255, 255, 255, 0.6)',
+        opacity: 0.6,
+        color: '#FFFFFF',
         marginTop: 4,
     },
     scrollContent: {
-        padding: 20,
+        padding: 24,
+        paddingTop: 0,
     },
-    chartContainer: {
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        borderRadius: 24,
-        padding: 20,
-        marginBottom: 24,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+    chartCardWrapper: {
+        marginBottom: 32,
+    },
+    chartCard: {
+        borderRadius: 28,
+        padding: 24,
+        backgroundColor: '#1E293B',
+    },
+    chartHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 20,
     },
     chart: {
         flexDirection: 'row',
         alignItems: 'flex-end',
         justifyContent: 'space-between',
         height: 180,
-        paddingTop: 30, // Space for tooltips
     },
     barColumn: {
         alignItems: 'center',
         flex: 1,
-        position: 'relative',
     },
     barTouchable: {
         width: '100%',
@@ -201,80 +256,62 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
     },
     bar: {
-        width: 14,
-        backgroundColor: '#A855F7',
-        borderRadius: 7,
+        width: 12,
+        borderRadius: 6,
     },
     barLabel: {
-        color: 'rgba(255, 255, 255, 0.5)',
         fontSize: 10,
-        marginTop: 8,
-    },
-    todayLabel: {
-        color: '#A855F7',
-        fontWeight: 'bold',
+        marginTop: 12,
+        opacity: 0.5,
+        color: '#FFFFFF',
     },
     tooltip: {
         position: 'absolute',
-        top: -25,
-        backgroundColor: '#A855F7',
+        top: -30,
+        backgroundColor: '#2DD4BF',
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 8,
         zIndex: 10,
     },
     tooltipText: {
-        color: '#FFFFFF',
+        color: '#0F172A',
         fontSize: 10,
         fontWeight: 'bold',
     },
-    noDataContainer: {
-        height: 180,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    noDataText: {
-        color: 'rgba(255, 255, 255, 0.4)',
-        textAlign: 'center',
-    },
     statsSection: {
-        marginTop: 10,
+        marginTop: 8,
     },
     sectionTitle: {
-        fontSize: 20,
         fontWeight: 'bold',
+        marginBottom: 20,
         color: '#FFFFFF',
-        marginBottom: 16,
     },
     badgeRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
     },
+    badgeWrapper: {
+        width: '31%',
+    },
     badge: {
-        width: '30%',
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        borderRadius: 16,
+        borderRadius: 20,
         padding: 16,
         alignItems: 'center',
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.1)',
-    },
-    badgeEmoji: {
-        fontSize: 32,
-        marginBottom: 8,
-    },
-    badgeLabel: {
-        fontSize: 11,
-        color: '#FFFFFF',
-        textAlign: 'center',
-        fontWeight: '600',
+        backgroundColor: '#1E293B',
+        height: 100,
+        justifyContent: 'center',
     },
     badgeUnearned: {
-        opacity: 0.3,
+        backgroundColor: 'transparent',
+        borderWidth: 1,
         borderColor: 'rgba(255, 255, 255, 0.05)',
     },
-    emojiUnearned: {
-        opacity: 0.5,
+    badgeLabel: {
+        marginTop: 8,
+        textAlign: 'center',
+        fontWeight: 'bold',
+        color: '#FFFFFF',
     },
 });
 

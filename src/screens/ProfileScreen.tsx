@@ -1,20 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import {
-    StyleSheet,
-    View,
-    Text,
-    SafeAreaView,
-    TextInput,
-    TouchableOpacity,
-    ScrollView,
-    Alert,
-} from 'react-native';
+import { StyleSheet, View, SafeAreaView, ScrollView, Alert, Platform } from 'react-native';
+import { Text, TextInput, Button, useTheme, Card, Avatar, Divider, SegmentedButtons, IconButton } from 'react-native-paper';
 import { getUserProfile, getUserGoals, saveUserProfile, saveUserGoals } from '../utils/storage';
 import GoogleFit from 'react-native-google-fit';
+import { useAppTheme } from '../context/ThemeContext';
 
 const ProfileScreen = () => {
+    const theme = useTheme();
+    const { themeMode, setThemeMode } = useAppTheme();
     const [profile, setProfile] = useState({ name: '', age: '', weight: '' });
     const [goals, setGoals] = useState({ steps: '', calories: '' });
+    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         const loadData = async () => {
@@ -27,16 +23,23 @@ const ProfileScreen = () => {
     }, []);
 
     const handleSave = async () => {
-        await saveUserProfile({
-            name: profile.name,
-            age: parseInt(profile.age) || 0,
-            weight: parseInt(profile.weight) || 0,
-        });
-        await saveUserGoals({
-            steps: parseInt(goals.steps) || 0,
-            calories: parseInt(goals.calories) || 0,
-        });
-        Alert.alert('Success', 'Profile and goals updated successfully!');
+        setSaving(true);
+        try {
+            await saveUserProfile({
+                name: profile.name,
+                age: parseInt(profile.age) || 0,
+                weight: parseInt(profile.weight) || 0,
+            });
+            await saveUserGoals({
+                steps: parseInt(goals.steps) || 0,
+                calories: parseInt(goals.calories) || 0,
+            });
+            Alert.alert('Success', 'Profile and goals updated successfully!');
+        } catch (error) {
+            Alert.alert('Error', 'Failed to save changes.');
+        } finally {
+            setSaving(false);
+        }
     };
 
     const handleDisconnect = () => {
@@ -54,83 +57,95 @@ const ProfileScreen = () => {
     };
 
     return (
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
             <ScrollView contentContainerStyle={styles.scrollContent}>
                 <View style={styles.header}>
-                    <Text style={styles.title}>Profile & Goals</Text>
+                    <Avatar.Text size={80} label={profile.name.substring(0, 2).toUpperCase() || 'MK'} style={styles.avatar} />
+                    <Text variant="headlineSmall" style={styles.name}>{profile.name || 'Milan Katia'}</Text>
+                    <Text variant="bodyMedium" style={styles.email}>Health Enthusiast</Text>
                 </View>
 
-                <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Personal Info</Text>
-                    <View style={styles.inputGroup}>
-                        <Text style={styles.label}>Name</Text>
+                <Card style={styles.card}>
+                    <Card.Content>
+                        <Text variant="titleMedium" style={styles.sectionTitle}>Appearance</Text>
+                        <SegmentedButtons
+                            value={themeMode}
+                            onValueChange={(val) => setThemeMode(val as any)}
+                            buttons={[
+                                { value: 'light', label: 'Light', icon: 'brightness-7' },
+                                { value: 'system', label: 'System', icon: 'theme-light-dark' },
+                                { value: 'dark', label: 'Dark', icon: 'brightness-4' },
+                            ]}
+                            style={styles.segmented}
+                        />
+
+                        <Divider style={styles.divider} />
+
+                        <Text variant="titleMedium" style={styles.sectionTitle}>Daily Goals</Text>
+                        <View style={styles.inputRow}>
+                            <TextInput
+                                label="Steps"
+                                mode="outlined"
+                                value={goals.steps}
+                                onChangeText={text => setGoals({ ...goals, steps: text })}
+                                keyboardType="numeric"
+                                style={[styles.input, { flex: 1, marginRight: 8 }]}
+                            />
+                            <TextInput
+                                label="Calories (kcal)"
+                                mode="outlined"
+                                value={goals.calories}
+                                onChangeText={text => setGoals({ ...goals, calories: text })}
+                                keyboardType="numeric"
+                                style={[styles.input, { flex: 1 }]}
+                            />
+                        </View>
+
+                        <Divider style={styles.divider} />
+
+                        <Text variant="titleMedium" style={styles.sectionTitle}>Personal Info</Text>
                         <TextInput
-                            style={styles.input}
+                            label="Name"
+                            mode="outlined"
                             value={profile.name}
                             onChangeText={text => setProfile({ ...profile, name: text })}
-                            placeholder="Your Name"
-                            placeholderTextColor="rgba(255, 255, 255, 0.3)"
+                            style={styles.input}
                         />
-                    </View>
-                    <View style={styles.row}>
-                        <View style={[styles.inputGroup, { flex: 1, marginRight: 10 }]}>
-                            <Text style={styles.label}>Age</Text>
+                        <View style={styles.inputRow}>
                             <TextInput
-                                style={styles.input}
+                                label="Age"
+                                mode="outlined"
                                 value={profile.age}
                                 onChangeText={text => setProfile({ ...profile, age: text })}
                                 keyboardType="numeric"
-                                placeholder="Age"
-                                placeholderTextColor="rgba(255, 255, 255, 0.3)"
+                                style={[styles.input, { flex: 1, marginRight: 8 }]}
                             />
-                        </View>
-                        <View style={[styles.inputGroup, { flex: 1 }]}>
-                            <Text style={styles.label}>Weight (kg)</Text>
                             <TextInput
-                                style={styles.input}
+                                label="Weight (kg)"
+                                mode="outlined"
                                 value={profile.weight}
                                 onChangeText={text => setProfile({ ...profile, weight: text })}
                                 keyboardType="numeric"
-                                placeholder="Weight"
-                                placeholderTextColor="rgba(255, 255, 255, 0.3)"
+                                style={[styles.input, { flex: 1 }]}
                             />
                         </View>
-                    </View>
-                </View>
+                    </Card.Content>
+                    <Card.Actions style={styles.cardActions}>
+                        <Button mode="contained" onPress={handleSave} loading={saving} style={styles.saveBtn}>
+                            Save Preferences
+                        </Button>
+                    </Card.Actions>
+                </Card>
 
-                <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Daily Goals</Text>
-                    <View style={styles.inputGroup}>
-                        <Text style={styles.label}>Step Goal</Text>
-                        <TextInput
-                            style={styles.input}
-                            value={goals.steps}
-                            onChangeText={text => setGoals({ ...goals, steps: text })}
-                            keyboardType="numeric"
-                            placeholder="10000"
-                            placeholderTextColor="rgba(255, 255, 255, 0.3)"
-                        />
-                    </View>
-                    <View style={styles.inputGroup}>
-                        <Text style={styles.label}>Calorie Goal (kcal)</Text>
-                        <TextInput
-                            style={styles.input}
-                            value={goals.calories}
-                            onChangeText={text => setGoals({ ...goals, calories: text })}
-                            keyboardType="numeric"
-                            placeholder="500"
-                            placeholderTextColor="rgba(255, 255, 255, 0.3)"
-                        />
-                    </View>
-                </View>
-
-                <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                    <Text style={styles.saveBtnText}>Save Changes</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.disconnectBtn} onPress={handleDisconnect}>
-                    <Text style={styles.disconnectBtnText}>Disconnect Google Fit</Text>
-                </TouchableOpacity>
+                <Button
+                    mode="text"
+                    onPress={handleDisconnect}
+                    textColor={theme.colors.error}
+                    style={styles.disconnectBtn}
+                    icon="link-off"
+                >
+                    Disconnect Google Fit
+                </Button>
             </ScrollView>
         </SafeAreaView>
     );
@@ -139,73 +154,61 @@ const ProfileScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#0F172A',
     },
     scrollContent: {
         padding: 20,
+        paddingBottom: 40,
     },
     header: {
-        marginBottom: 30,
-        marginTop: 10,
+        alignItems: 'center',
+        marginVertical: 32,
     },
-    title: {
-        fontSize: 28,
+    avatar: {
+        marginBottom: 16,
+        backgroundColor: '#2DD4BF',
+    },
+    name: {
         fontWeight: 'bold',
-        color: '#FFFFFF',
     },
-    section: {
-        marginBottom: 24,
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        borderRadius: 20,
-        padding: 20,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+    email: {
+        opacity: 0.6,
+    },
+    card: {
+        borderRadius: 24,
+        paddingVertical: 8,
+        backgroundColor: '#1E293B',
     },
     sectionTitle: {
-        fontSize: 18,
         fontWeight: 'bold',
-        color: '#A855F7',
         marginBottom: 16,
     },
-    inputGroup: {
-        marginBottom: 16,
+    segmented: {
+        marginBottom: 8,
     },
-    label: {
-        fontSize: 14,
-        color: 'rgba(255, 255, 255, 0.6)',
+    divider: {
+        marginVertical: 24,
+        height: 1,
+        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    },
+    inputRow: {
+        flexDirection: 'row',
         marginBottom: 8,
     },
     input: {
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-        borderRadius: 12,
-        padding: 12,
-        color: '#FFFFFF',
-        fontSize: 16,
+        marginBottom: 12,
+        backgroundColor: 'transparent',
     },
-    row: {
-        flexDirection: 'row',
+    cardActions: {
+        padding: 16,
+        paddingTop: 8,
     },
     saveBtn: {
-        backgroundColor: '#A855F7',
-        borderRadius: 16,
-        padding: 16,
-        alignItems: 'center',
-        marginBottom: 16,
-    },
-    saveBtnText: {
-        color: '#FFFFFF',
-        fontSize: 18,
-        fontWeight: 'bold',
+        flex: 1,
+        borderRadius: 12,
+        paddingVertical: 4,
     },
     disconnectBtn: {
-        padding: 16,
-        alignItems: 'center',
-        marginBottom: 40,
-    },
-    disconnectBtnText: {
-        color: '#EF4444',
-        fontSize: 14,
-        fontWeight: '600',
+        marginTop: 24,
     },
 });
 

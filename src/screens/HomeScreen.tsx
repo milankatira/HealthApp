@@ -3,17 +3,22 @@ import {
     StyleSheet,
     ScrollView,
     View,
-    Text,
     RefreshControl,
     SafeAreaView,
     StatusBar,
+    Platform,
 } from 'react-native';
+import { Text, Card, Avatar, useTheme, ProgressBar, Surface } from 'react-native-paper';
+import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
+import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
+const MaterialCommunityIcons = _MaterialCommunityIcons as any;
 import GoogleFit, { BucketUnit } from 'react-native-google-fit';
 import ProgressRing from '../components/ProgressRing';
 import StatCard from '../components/StatCard';
 import { getUserGoals } from '../utils/storage';
 
 const HomeScreen = () => {
+    const theme = useTheme();
     const [dailySteps, setDailySteps] = useState(0);
     const [dailyDistance, setDailyDistance] = useState(0);
     const [dailyCalories, setDailyCalories] = useState(0);
@@ -24,64 +29,38 @@ const HomeScreen = () => {
         const userGoals = await getUserGoals();
         setGoals(userGoals);
 
-        // Calculate start of today in local time accurately
         const now = new Date();
         const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-        const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
 
         const options = {
             startDate: startOfDay.toISOString(),
-            endDate: now.toISOString(), // Up to now
+            endDate: now.toISOString(),
             bucketUnit: BucketUnit.DAY,
             bucketInterval: 1,
         };
 
-        console.log('--- SYNCING HEALTH DATA ---');
-        console.log('Local Time:', now.toString());
-        console.log('Fetch Range (UTC):', options.startDate, 'to', options.endDate);
-
-        // Safety guard: Don't call native methods if not authorized to prevent null pointer crash
-        if (!GoogleFit.isAuthorized) {
-            console.log('Google Fit not authorized, skipping fetch');
-            return;
-        }
+        if (!GoogleFit.isAuthorized) return;
 
         try {
-            // STEPS: Priority Source Logic
             const stepResults = await GoogleFit.getDailyStepCountSamples(options);
             if (stepResults && stepResults.length > 0) {
-                // Find all potential sources
                 const mergedSource = stepResults.find(s => s.source === 'com.google.android.gms:merge_step_deltas');
                 const estimatedSource = stepResults.find(s => s.source === 'com.google.android.gms:estimated_steps');
-
-                // Use merged as primary, then estimated, then any source
                 const chosenSource = mergedSource || estimatedSource || stepResults[0];
-                console.log('Selected Steps Source:', chosenSource?.source);
-
-                if (chosenSource && chosenSource.steps) {
-                    const total = chosenSource.steps.reduce((acc, curr) => acc + (curr.value || 0), 0);
-                    console.log('Calculated Steps:', total);
-                    setDailySteps(total);
-                } else {
-                    setDailySteps(0);
-                }
+                const total = (chosenSource && chosenSource.steps)
+                    ? chosenSource.steps.reduce((acc, curr) => acc + (curr.value || 0), 0)
+                    : 0;
+                setDailySteps(total);
             }
 
-            // DISTANCE
             const distanceResults = await GoogleFit.getDailyDistanceSamples(options);
             if (distanceResults && distanceResults.length > 0) {
-                // Usually distance is already aggregated by day
-                const total = distanceResults.reduce((acc, curr) => acc + (curr.distance || 0), 0);
-                console.log('Calculated Distance (m):', total);
-                setDailyDistance(total);
+                setDailyDistance(distanceResults.reduce((acc, curr) => acc + (curr.distance || 0), 0));
             }
 
-            // CALORIES
             const calorieResults = await GoogleFit.getDailyCalorieSamples(options);
             if (calorieResults && calorieResults.length > 0) {
-                const total = calorieResults.reduce((acc, curr) => acc + (curr.calorie || 0), 0);
-                console.log('Calculated Calories (kcal):', total);
-                setDailyCalories(total);
+                setDailyCalories(calorieResults.reduce((acc, curr) => acc + (curr.calorie || 0), 0));
             }
         } catch (err) {
             console.error('Error in fetchData:', err);
@@ -106,58 +85,98 @@ const HomeScreen = () => {
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            <StatusBar barStyle="light-content" />
+        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+            <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} />
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFFFFF" />}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
             >
-                <View style={styles.header}>
+                <Animated.View entering={FadeInDown.duration(800)} style={styles.header}>
                     <View>
-                        <Text style={styles.greeting}>{getTimeGreeting()}, Milan</Text>
-                        <Text style={styles.subtitle}>Let's smash your goals today!</Text>
+                        <Text variant="headlineMedium" style={styles.greeting}>{getTimeGreeting()}, Milan</Text>
+                        <Text variant="bodyLarge" style={styles.subtitle}>Let's smash your goals today!</Text>
                     </View>
-                </View>
+                    <Avatar.Image size={50} source={{ uri: 'https://i.pravatar.cc/150?u=milan' }} />
+                </Animated.View>
 
-                <View style={styles.progressContainer}>
-                    <ProgressRing
-                        progress={dailySteps / goals.steps}
-                        size={220}
-                        strokeWidth={15}
-                        color="#A855F7"
-                        backgroundColor="rgba(255, 255, 255, 0.1)"
-                        label="Steps"
-                        value={dailySteps.toLocaleString()}
-                    />
-                </View>
+                <Animated.View entering={FadeInDown.delay(200).duration(800)} style={styles.mainCardContainer}>
+                    <Surface style={styles.mainCard} elevation={2}>
+                        <View style={styles.progressRingWrapper}>
+                            <ProgressRing
+                                progress={dailySteps / goals.steps}
+                                size={200}
+                                strokeWidth={16}
+                                color={theme.colors.primary}
+                                backgroundColor={theme.dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'}
+                                label="Steps"
+                                value={dailySteps.toLocaleString()}
+                            />
+                        </View>
+                        <View style={styles.mainStatsRow}>
+                            <View style={styles.mainStatItem}>
+                                <MaterialCommunityIcons name="fire" size={24} color="#F43F5E" />
+                                <Text style={styles.mainStatValue}>{dailyCalories.toFixed(0)}</Text>
+                                <Text style={styles.mainStatLabel}>kcal</Text>
+                            </View>
+                            <View style={styles.divider} />
+                            <View style={styles.mainStatItem}>
+                                <MaterialCommunityIcons name="map-marker-distance" size={24} color="#3B82F6" />
+                                <Text style={styles.mainStatValue}>{(dailyDistance / 1000).toFixed(2)}</Text>
+                                <Text style={styles.mainStatLabel}>km</Text>
+                            </View>
+                        </View>
+                    </Surface>
+                </Animated.View>
 
-                <View style={styles.statsGrid}>
-                    <StatCard
-                        title="Distance"
-                        value={(dailyDistance / 1000).toFixed(2)}
-                        unit="km"
-                        colors={['#3B82F6', '#2DD4BF']}
-                        emoji="📍"
-                    />
-                    <StatCard
-                        title="Calories"
-                        value={dailyCalories.toFixed(0)}
-                        unit="kcal"
-                        colors={['#F59E0B', '#EF4444']}
-                        emoji="🔥"
-                    />
-                </View>
+                <Text style={styles.sectionTitle}>Daily Progress</Text>
 
-                <View style={styles.summaryCard}>
-                    <Text style={styles.summaryTitle}>Daily Summary</Text>
-                    <View style={styles.summaryRow}>
-                        <Text style={styles.summaryLabel}>Step Goal Progress</Text>
-                        <Text style={styles.summaryValue}>{Math.min(100, Math.round((dailySteps / goals.steps) * 100))}%</Text>
-                    </View>
-                    <View style={styles.progressBarBg}>
-                        <View style={[styles.progressBarFill, { width: `${Math.min(100, (dailySteps / goals.steps) * 100)}%` }]} />
-                    </View>
-                </View>
+                <Animated.View entering={FadeInRight.delay(400).duration(800)}>
+                    <Card style={styles.detailCard}>
+                        <Card.Content>
+                            <View style={styles.detailHeader}>
+                                <View style={styles.detailIconBg}>
+                                    <MaterialCommunityIcons name="walk" size={24} color={theme.colors.primary} />
+                                </View>
+                                <View style={styles.detailTextContainer}>
+                                    <Text variant="titleMedium">Step Goal</Text>
+                                    <Text variant="bodySmall">{dailySteps.toLocaleString()} / {goals.steps.toLocaleString()} steps</Text>
+                                </View>
+                                <Text variant="titleLarge" style={{ color: theme.colors.primary }}>
+                                    {Math.min(100, Math.round((dailySteps / goals.steps) * 100))}%
+                                </Text>
+                            </View>
+                            <ProgressBar
+                                progress={Math.min(1, dailySteps / goals.steps)}
+                                color={theme.colors.primary}
+                                style={styles.progressBar}
+                            />
+                        </Card.Content>
+                    </Card>
+                </Animated.View>
+
+                <Animated.View entering={FadeInRight.delay(600).duration(800)}>
+                    <Card style={styles.detailCard}>
+                        <Card.Content>
+                            <View style={styles.detailHeader}>
+                                <View style={[styles.detailIconBg, { backgroundColor: 'rgba(244, 63, 94, 0.1)' }]}>
+                                    <MaterialCommunityIcons name="fire" size={24} color="#F43F5E" />
+                                </View>
+                                <View style={styles.detailTextContainer}>
+                                    <Text variant="titleMedium">Calorie Burn</Text>
+                                    <Text variant="bodySmall">{dailyCalories.toFixed(0)} / {goals.calories} kcal</Text>
+                                </View>
+                                <Text variant="titleLarge" style={{ color: '#F43F5E' }}>
+                                    {Math.min(100, Math.round((dailyCalories / goals.calories) * 100))}%
+                                </Text>
+                            </View>
+                            <ProgressBar
+                                progress={Math.min(1, dailyCalories / goals.calories)}
+                                color="#F43F5E"
+                                style={styles.progressBar}
+                            />
+                        </Card.Content>
+                    </Card>
+                </Animated.View>
             </ScrollView>
         </SafeAreaView>
     );
@@ -166,7 +185,6 @@ const HomeScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#0F172A',
     },
     scrollContent: {
         padding: 20,
@@ -175,73 +193,87 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        marginBottom: 30,
+        alignItems: 'center',
+        marginBottom: 24,
         marginTop: 10,
     },
     greeting: {
-        fontSize: 28,
-        fontWeight: 'bold',
-        color: '#FFFFFF',
+        fontWeight: '900',
     },
     subtitle: {
-        fontSize: 16,
-        color: 'rgba(255, 255, 255, 0.6)',
+        opacity: 0.6,
+        marginTop: 2,
+    },
+    mainCardContainer: {
+        marginBottom: 24,
+    },
+    mainCard: {
+        borderRadius: 32,
+        padding: 24,
+        alignItems: 'center',
+        backgroundColor: '#1E293B',
+    },
+    progressRingWrapper: {
+        marginBottom: 20,
+    },
+    mainStatsRow: {
+        flexDirection: 'row',
+        width: '100%',
+        justifyContent: 'space-around',
+        alignItems: 'center',
+        paddingTop: 16,
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(255, 255, 255, 0.05)',
+    },
+    mainStatItem: {
+        alignItems: 'center',
+    },
+    mainStatValue: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        color: '#FFFFFF',
         marginTop: 4,
     },
-    syncText: {
+    mainStatLabel: {
         fontSize: 12,
-        color: 'rgba(255, 255, 255, 0.4)',
-        marginTop: 8,
+        color: 'rgba(255, 255, 255, 0.5)',
     },
-    progressContainer: {
-        alignItems: 'center',
-        marginVertical: 20,
+    divider: {
+        width: 1,
+        height: 30,
+        backgroundColor: 'rgba(255, 255, 255, 0.1)',
     },
-    statsGrid: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        marginTop: 20,
-    },
-    summaryCard: {
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        borderRadius: 20,
-        padding: 20,
-        marginTop: 10,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.1)',
-    },
-    summaryTitle: {
-        fontSize: 18,
+    sectionTitle: {
+        fontSize: 20,
         fontWeight: 'bold',
         color: '#FFFFFF',
         marginBottom: 16,
+        marginLeft: 4,
     },
-    summaryRow: {
+    detailCard: {
+        marginBottom: 16,
+        borderRadius: 20,
+        backgroundColor: '#1E293B',
+    },
+    detailHeader: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 10,
+        marginBottom: 16,
     },
-    summaryLabel: {
-        fontSize: 14,
-        color: 'rgba(255, 255, 255, 0.7)',
+    detailIconBg: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: 'rgba(45, 212, 191, 0.1)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 12,
     },
-    summaryValue: {
-        fontSize: 16,
-        fontWeight: 'bold',
-        color: '#A855F7',
+    detailTextContainer: {
+        flex: 1,
     },
-    progressBarBg: {
+    progressBar: {
         height: 8,
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-        borderRadius: 4,
-        overflow: 'hidden',
-    },
-    progressBarFill: {
-        height: '100%',
-        backgroundColor: '#A855F7',
         borderRadius: 4,
     },
 });
