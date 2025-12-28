@@ -72,12 +72,12 @@ export const getExerciseById = async (id: string) => {
 
 export const getExerciseImageSource = (id: string, resolution = '360') => {
     return {
-        // Matching the user's curl parameter order and structure
-        uri: `https://${EXERCISE_API_HOST}/image?resolution=${resolution}&exerciseId=${id}`,
+        // Appending .gif at the end of the path hint to force Fresco's GIF decoder
+        uri: `https://${EXERCISE_API_HOST}/image?resolution=${resolution}&exerciseId=${id}&.gif`,
         headers: {
             'x-rapidapi-key': EXERCISE_API_KEY,
             'x-rapidapi-host': EXERCISE_API_HOST,
-            'accept': 'image/gif, image/*, */*',
+            'accept': 'image/gif', // Prioritize GIF for animation support
         }
     };
 };

@@ -24,7 +24,37 @@ const ExerciseDetailScreen = ({ route, navigation }: any) => {
     const [detail, setDetail] = useState<any>(exercise || {});
     const [videos, setVideos] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const [exerciseImageSource, setExerciseImageSource] = useState<any>(exercise ? getExerciseImageSource(exercise.id) : null);
+    const [exerciseImageSource, setExerciseImageSource] = useState<any>(null);
+    const [imageLoading, setImageLoading] = useState(true);
+
+    const normalizeAndSetImage = async (id: string) => {
+        try {
+            setImageLoading(true);
+            const source = getExerciseImageSource(id, '360');
+            const response = await fetch(source.uri, { headers: source.headers });
+
+            // Check if response is successful
+            if (!response.ok) throw new Error('Image fetch failed');
+
+            const blob = await response.blob();
+            const base64Data = await new Promise<string>((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result as string);
+                reader.readAsDataURL(blob);
+            });
+
+            // The user hint was right: sometimes it's mislabeled as image/png
+            // We force it to image/gif to wake up the Fresco animation engine
+            const normalizedData = base64Data.replace('data:image/png', 'data:image/gif');
+            setExerciseImageSource({ uri: normalizedData });
+        } catch (error) {
+            console.error('Animation normalization failed:', error);
+            // Fallback to direct URI
+            setExerciseImageSource(getExerciseImageSource(id, '360'));
+        } finally {
+            setImageLoading(false);
+        }
+    };
 
     useEffect(() => {
         if (!exercise) {
@@ -45,8 +75,8 @@ const ExerciseDetailScreen = ({ route, navigation }: any) => {
             setDetail(fullDetail);
             setVideos(youtubeResults.slice(0, 5));
 
-            // Set high-res authenticated image source
-            setExerciseImageSource(getExerciseImageSource(exercise.id, '360'));
+            // Start animation normalization
+            await normalizeAndSetImage(exercise.id);
         } catch (error) {
             console.error('Failed to load exercise details:', error);
         } finally {
@@ -56,11 +86,18 @@ const ExerciseDetailScreen = ({ route, navigation }: any) => {
 
     const renderHeader = () => (
         <Surface style={styles.imageContainer} elevation={0}>
-            <Image
-                source={exerciseImageSource}
-                style={styles.gif}
-                resizeMode="contain"
-            />
+            {imageLoading ? (
+                <View style={styles.center}>
+                    <ActivityIndicator color={theme.colors.primary} />
+                </View>
+            ) : (
+                <Image
+                    source={exerciseImageSource}
+                    style={styles.gif}
+                    resizeMode="contain"
+                    fadeDuration={0} // Critical for avoiding GIF frame stalling
+                />
+            )}
             <Surface style={styles.headerOverlay} elevation={0}>
                 <View style={styles.overlayContent}>
                     <Chip style={styles.bodyPartChip}>{detail.bodyPart.toUpperCase()}</Chip>

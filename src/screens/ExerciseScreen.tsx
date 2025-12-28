@@ -77,6 +77,7 @@ const ExerciseScreen = ({ navigation }: any) => {
                         source={getExerciseImageSource(item.id)}
                         style={styles.cardImage}
                         resizeMode="contain"
+                        fadeDuration={0} // Prevents GIF stalling on Android
                     />
                 </Surface>
                 <Card.Title
