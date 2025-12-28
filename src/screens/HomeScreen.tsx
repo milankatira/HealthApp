@@ -40,6 +40,12 @@ const HomeScreen = () => {
         console.log('Local Time:', now.toString());
         console.log('Fetch Range (UTC):', options.startDate, 'to', options.endDate);
 
+        // Safety guard: Don't call native methods if not authorized to prevent null pointer crash
+        if (!GoogleFit.isAuthorized) {
+            console.log('Google Fit not authorized, skipping fetch');
+            return;
+        }
+
         try {
             // STEPS: Priority Source Logic
             const stepResults = await GoogleFit.getDailyStepCountSamples(options);

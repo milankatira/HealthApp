@@ -22,6 +22,12 @@ const ProgressScreen = () => {
             console.log('--- FETCH WEEKLY DATA ---');
             console.log('Range:', options.startDate, 'to', options.endDate);
 
+            // Safety guard: Don't call native methods if not authorized to prevent null pointer crash
+            if (!GoogleFit.isAuthorized) {
+                console.log('Google Fit not authorized, skipping weekly fetch');
+                return;
+            }
+
             try {
                 const results = await GoogleFit.getDailyStepCountSamples(options);
                 if (results && results.length > 0) {

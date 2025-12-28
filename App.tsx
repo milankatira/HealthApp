@@ -99,21 +99,29 @@ const App = () => {
           }
         });
 
-        // 1. Initial check of storage to show dashboard immediately
+        // 1. Check storage for prior authorization
         const wasAuthorized = await AsyncStorage.getItem('@is_google_fit_authorized');
-        if (wasAuthorized === 'true') {
-          setAuthorized(true);
-        }
 
-        // 2. Perform background check (Don't clear automatically on startup flicker)
+        // 2. Refresh native authorization state
         await GoogleFit.checkIsAuthorized();
+
         if (GoogleFit.isAuthorized) {
           setAuthorized(true);
           await AsyncStorage.setItem('@is_google_fit_authorized', 'true');
         } else if (wasAuthorized === 'true') {
-          // We only log it now instead of kicking the user out immediately
-          // This prevents the annoying disconnect on every reload
-          console.log('Background auth check failed, but keeping session active for retry');
+          // Flag set but native check says no - try a silent re-auth
+          console.log('Attempting silent re-auth...');
+          const authResult = await GoogleFit.authorize(GOOGLE_FIT_OPTIONS);
+          if (authResult.success) {
+            setAuthorized(true);
+            await AsyncStorage.setItem('@is_google_fit_authorized', 'true');
+          } else {
+            console.log('Silent re-auth failed, clearing session');
+            setAuthorized(false);
+            await AsyncStorage.removeItem('@is_google_fit_authorized');
+          }
+        } else {
+          setAuthorized(false);
         }
       } catch (err) {
         console.error('Init error:', err);
