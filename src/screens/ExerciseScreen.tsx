@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, FlatList, ActivityIndicator } from 'react-native';
-import { Text, Searchbar, Card, Chip, useTheme, IconButton } from 'react-native-paper';
+import { StyleSheet, View, FlatList, ActivityIndicator, Image } from 'react-native';
+import { Text, Searchbar, Card, Chip, useTheme, IconButton, Surface } from 'react-native-paper';
 import Animated, { FadeInUp, Layout } from 'react-native-reanimated';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
-import { getAllExercises, getBodyPartList, getExercisesByBodyPart } from '../services/exerciseApi';
+import { getAllExercises, getBodyPartList, getExercisesByBodyPart, getExerciseImageSource } from '../services/exerciseApi';
 
 const ExerciseScreen = ({ navigation }: any) => {
     const theme = useTheme();
@@ -72,7 +72,13 @@ const ExerciseScreen = ({ navigation }: any) => {
                 style={styles.exerciseCard}
                 onPress={() => navigation.navigate('ExerciseDetail', { exercise: item })}
             >
-                <Card.Cover source={{ uri: item.gifUrl }} style={styles.cardCover} />
+                <Surface style={styles.cardImageContainer} elevation={0}>
+                    <Image
+                        source={getExerciseImageSource(item.id)}
+                        style={styles.cardImage}
+                        resizeMode="contain"
+                    />
+                </Surface>
                 <Card.Title
                     title={item.name.split(' ').map((word: string) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
                     subtitle={`${item.bodyPart} | ${item.target}`}
@@ -191,8 +197,17 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         backgroundColor: '#1E293B',
     },
-    cardCover: {
-        height: 200,
+    cardImageContainer: {
+        height: 280,
+        backgroundColor: '#FFFFFF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(0, 0, 0, 0.05)',
+    },
+    cardImage: {
+        width: '100%',
+        height: '100%',
     },
     chipRow: {
         flexDirection: 'row',

@@ -121,6 +121,9 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // GIF Support
+    implementation("com.facebook.fresco:animated-gif:3.2.0")
 }
 
 apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"

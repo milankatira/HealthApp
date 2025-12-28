@@ -70,9 +70,19 @@ export const getExerciseById = async (id: string) => {
     }
 };
 
-export const getExerciseImage = (id: string, resolution = 'high') => {
-    // According to the API docs, this returns a URL or binary.
-    // We'll return the URL for use in Image components.
+export const getExerciseImageSource = (id: string, resolution = '360') => {
+    return {
+        // Matching the user's curl parameter order and structure
+        uri: `https://${EXERCISE_API_HOST}/image?resolution=${resolution}&exerciseId=${id}`,
+        headers: {
+            'x-rapidapi-key': EXERCISE_API_KEY,
+            'x-rapidapi-host': EXERCISE_API_HOST,
+            'accept': 'image/gif, image/*, */*',
+        }
+    };
+};
+
+export const getExerciseImage = (id: string, resolution = '720') => {
     return `https://${EXERCISE_API_HOST}/image?exerciseId=${id}&resolution=${resolution}`;
 };
 

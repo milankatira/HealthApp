@@ -14,7 +14,7 @@ import { Text, useTheme, Surface, Chip, IconButton } from 'react-native-paper';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
-import { getExerciseById, getExerciseImage, searchYouTubeVideos } from '../services/exerciseApi';
+import { getExerciseById, getExerciseImageSource, searchYouTubeVideos } from '../services/exerciseApi';
 
 const { width } = Dimensions.get('window');
 
@@ -24,7 +24,7 @@ const ExerciseDetailScreen = ({ route, navigation }: any) => {
     const [detail, setDetail] = useState<any>(exercise || {});
     const [videos, setVideos] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const [exerciseImageUrl, setExerciseImageUrl] = useState(exercise?.gifUrl);
+    const [exerciseImageSource, setExerciseImageSource] = useState<any>(exercise ? getExerciseImageSource(exercise.id) : null);
 
     useEffect(() => {
         if (!exercise) {
@@ -45,9 +45,8 @@ const ExerciseDetailScreen = ({ route, navigation }: any) => {
             setDetail(fullDetail);
             setVideos(youtubeResults.slice(0, 5));
 
-            // Try high-res image
-            const highResUrl = getExerciseImage(exercise.id, 'high');
-            setExerciseImageUrl(highResUrl);
+            // Set high-res authenticated image source
+            setExerciseImageSource(getExerciseImageSource(exercise.id, '360'));
         } catch (error) {
             console.error('Failed to load exercise details:', error);
         } finally {
@@ -56,9 +55,9 @@ const ExerciseDetailScreen = ({ route, navigation }: any) => {
     };
 
     const renderHeader = () => (
-        <View style={styles.imageContainer}>
+        <Surface style={styles.imageContainer} elevation={0}>
             <Image
-                source={{ uri: exerciseImageUrl || exercise.gifUrl }}
+                source={exerciseImageSource}
                 style={styles.gif}
                 resizeMode="contain"
             />
@@ -70,7 +69,7 @@ const ExerciseDetailScreen = ({ route, navigation }: any) => {
                     </Text>
                 </View>
             </Surface>
-        </View>
+        </Surface>
     );
 
     const renderStats = () => (
@@ -165,7 +164,7 @@ const styles = StyleSheet.create({
     },
     imageContainer: {
         width: width,
-        height: width * 0.9,
+        height: width, // Square "full" aspect
         backgroundColor: '#FFFFFF',
     },
     gif: {
