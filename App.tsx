@@ -99,20 +99,21 @@ const App = () => {
           }
         });
 
-        // Check if we were previously authorized to avoid flicker
+        // 1. Initial check of storage to show dashboard immediately
         const wasAuthorized = await AsyncStorage.getItem('@is_google_fit_authorized');
         if (wasAuthorized === 'true') {
           setAuthorized(true);
         }
 
+        // 2. Perform background check (Don't clear automatically on startup flicker)
         await GoogleFit.checkIsAuthorized();
         if (GoogleFit.isAuthorized) {
           setAuthorized(true);
           await AsyncStorage.setItem('@is_google_fit_authorized', 'true');
         } else if (wasAuthorized === 'true') {
-          // If we thought we were but check says no, clear it
-          await AsyncStorage.removeItem('@is_google_fit_authorized');
-          setAuthorized(false);
+          // We only log it now instead of kicking the user out immediately
+          // This prevents the annoying disconnect on every reload
+          console.log('Background auth check failed, but keeping session active for retry');
         }
       } catch (err) {
         console.error('Init error:', err);
@@ -139,7 +140,6 @@ const App = () => {
           <Text style={styles.authEmoji}>🏃</Text>
           <Text style={styles.authTitle}>Health Tracker</Text>
           <Text style={styles.authSubtitle}>Connect to Google Fit to start tracking your progress and get personalized insights.</Text>
-
           <TouchableOpacity
             style={styles.connectBtn}
             onPress={handleAuthorize}

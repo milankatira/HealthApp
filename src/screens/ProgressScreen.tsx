@@ -61,7 +61,7 @@ const ProgressScreen = () => {
 
         // Map data to the correct days
         weeklyData.forEach(item => {
-            const itemDate = new Date(item.startDate);
+            const itemDate = new Date(item.date || item.startDate);
             const dayEntry = last7Days.find(d =>
                 d.date.getDate() === itemDate.getDate() &&
                 d.date.getMonth() === itemDate.getMonth()
@@ -74,14 +74,19 @@ const ProgressScreen = () => {
         return (
             <View style={styles.chart}>
                 {last7Days.map((day, index) => {
-                    const height = Math.min(150, (day.value / 10000) * 150);
+                    // Simple calculation: 10,000 steps = 150px height
+                    // Ensure at least 10px height if there are any steps so it's visible
+                    const barHeight = day.value > 0
+                        ? Math.max(10, (day.value / 10000) * 150)
+                        : 5;
+
                     const isToday = index === 6;
                     return (
                         <View key={index} style={styles.barColumn}>
                             <View style={[
                                 styles.bar,
                                 {
-                                    height: Math.max(5, height),
+                                    height: Math.min(150, barHeight),
                                     backgroundColor: isToday ? '#A855F7' : 'rgba(168, 85, 247, 0.5)'
                                 }
                             ]} />
