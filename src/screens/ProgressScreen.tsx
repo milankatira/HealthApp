@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, Text, SafeAreaView, ScrollView } from 'react-native';
+import { StyleSheet, View, Text, SafeAreaView, ScrollView, TouchableOpacity } from 'react-native';
 import GoogleFit, { BucketUnit } from 'react-native-google-fit';
 
 const ProgressScreen = () => {
     const [weeklyData, setWeeklyData] = useState<any[]>([]);
+    const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
 
     useEffect(() => {
         const fetchWeeklyData = async () => {
@@ -71,26 +72,42 @@ const ProgressScreen = () => {
             }
         });
 
+        // 1. Dynamic Scaling: Use peak steps of the week (min floor 5000)
+        const peakSteps = Math.max(...last7Days.map(d => d.value));
+        const chartMax = Math.max(peakSteps, 5000);
+
         return (
             <View style={styles.chart}>
                 {last7Days.map((day, index) => {
-                    // Simple calculation: 10,000 steps = 150px height
-                    // Ensure at least 10px height if there are any steps so it's visible
-                    const barHeight = day.value > 0
-                        ? Math.max(10, (day.value / 10000) * 150)
-                        : 5;
-
+                    const barHeight = (day.value / chartMax) * 150;
                     const isToday = index === 6;
+                    const isSelected = selectedDayIndex === index;
+
                     return (
                         <View key={index} style={styles.barColumn}>
-                            <View style={[
-                                styles.bar,
-                                {
-                                    height: Math.min(150, barHeight),
-                                    backgroundColor: isToday ? '#A855F7' : 'rgba(168, 85, 247, 0.5)'
-                                }
-                            ]} />
-                            <Text style={styles.barLabel}>{day.dayName}</Text>
+                            {isSelected && (
+                                <View style={styles.tooltip}>
+                                    <Text style={styles.tooltipText}>{day.value.toLocaleString()}</Text>
+                                </View>
+                            )}
+                            <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPressIn={() => setSelectedDayIndex(index)}
+                                onPressOut={() => setSelectedDayIndex(null)}
+                                style={[styles.barTouchable, { height: 150 }]}
+                            >
+                                <View style={[
+                                    styles.bar,
+                                    {
+                                        height: Math.max(6, barHeight),
+                                        backgroundColor: isToday || isSelected ? '#A855F7' : 'rgba(168, 85, 247, 0.4)',
+                                        shadowOpacity: isSelected ? 0.5 : 0,
+                                        shadowRadius: 5,
+                                        elevation: isSelected ? 3 : 0,
+                                    }
+                                ]} />
+                            </TouchableOpacity>
+                            <Text style={[styles.barLabel, isToday && styles.todayLabel]}>{day.dayName}</Text>
                         </View>
                     );
                 })}
@@ -167,21 +184,45 @@ const styles = StyleSheet.create({
         alignItems: 'flex-end',
         justifyContent: 'space-between',
         height: 180,
-        paddingTop: 10,
+        paddingTop: 30, // Space for tooltips
     },
     barColumn: {
         alignItems: 'center',
         flex: 1,
+        position: 'relative',
+    },
+    barTouchable: {
+        width: '100%',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
     },
     bar: {
-        width: 12,
+        width: 14,
         backgroundColor: '#A855F7',
-        borderRadius: 6,
+        borderRadius: 7,
     },
     barLabel: {
         color: 'rgba(255, 255, 255, 0.5)',
         fontSize: 10,
         marginTop: 8,
+    },
+    todayLabel: {
+        color: '#A855F7',
+        fontWeight: 'bold',
+    },
+    tooltip: {
+        position: 'absolute',
+        top: -25,
+        backgroundColor: '#A855F7',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 8,
+        zIndex: 10,
+    },
+    tooltipText: {
+        color: '#FFFFFF',
+        fontSize: 10,
+        fontWeight: 'bold',
     },
     noDataContainer: {
         height: 180,
