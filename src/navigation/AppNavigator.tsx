@@ -3,14 +3,35 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, StyleSheet, Platform } from 'react-native';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
+import { createStackNavigator } from '@react-navigation/stack';
 import HomeScreen from '../screens/HomeScreen';
 import WorkoutScreen from '../screens/WorkoutScreen';
 import ProgressScreen from '../screens/ProgressScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import ExerciseScreen from '../screens/ExerciseScreen';
+import ExerciseDetailScreen from '../screens/ExerciseDetailScreen';
 import { COLORS } from '../theme';
 
 const Tab = createBottomTabNavigator();
+const LearnStack = createStackNavigator();
+
+const LearnStackNavigator = () => (
+    <LearnStack.Navigator>
+        <LearnStack.Screen
+            name="LearnMain"
+            component={ExerciseScreen}
+            options={{ headerShown: false }}
+        />
+        <LearnStack.Screen
+            name="ExerciseDetail"
+            component={ExerciseDetailScreen}
+            options={{
+                title: 'Exercise Details',
+                headerBackTitle: 'Back',
+            }}
+        />
+    </LearnStack.Navigator>
+);
 
 const AppNavigator = () => {
     return (
@@ -49,7 +70,7 @@ const AppNavigator = () => {
         >
             <Tab.Screen name="Home" component={HomeScreen} />
             <Tab.Screen name="Workouts" component={WorkoutScreen} />
-            <Tab.Screen name="Learn" component={ExerciseScreen} />
+            <Tab.Screen name="Learn" component={LearnStackNavigator} />
             <Tab.Screen name="Progress" component={ProgressScreen} />
             <Tab.Screen name="Profile" component={ProfileScreen} />
         </Tab.Navigator>

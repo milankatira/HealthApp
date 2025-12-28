@@ -4,14 +4,14 @@ import { Text, Searchbar, Card, Chip, useTheme, IconButton } from 'react-native-
 import Animated, { FadeInUp, Layout } from 'react-native-reanimated';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
-import { getAllExercises, getEquipmentList, getExercisesByEquipment } from '../services/exerciseApi';
+import { getAllExercises, getBodyPartList, getExercisesByBodyPart } from '../services/exerciseApi';
 
-const ExerciseScreen = () => {
+const ExerciseScreen = ({ navigation }: any) => {
     const theme = useTheme();
     const [searchQuery, setSearchQuery] = useState('');
     const [exercises, setExercises] = useState<any[]>([]);
-    const [equipmentList, setEquipmentList] = useState<string[]>([]);
-    const [selectedEquipment, setSelectedEquipment] = useState<string | null>(null);
+    const [bodyPartList, setBodyPartList] = useState<string[]>([]);
+    const [selectedBodyPart, setSelectedBodyPart] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
 
@@ -22,16 +22,17 @@ const ExerciseScreen = () => {
     const loadInitialData = async () => {
         try {
             setLoading(true);
-            const [eqList, allEx] = await Promise.all([
-                getEquipmentList(),
+            setError(false);
+            const [bpList, allEx] = await Promise.all([
+                getBodyPartList(),
                 getAllExercises(20)
             ]);
 
             // Ensure we have arrays before setting state
-            const safeEqList = Array.isArray(eqList) ? eqList : [];
+            const safeBpList = Array.isArray(bpList) ? bpList : [];
             const safeExercises = Array.isArray(allEx) ? allEx : [];
 
-            setEquipmentList(safeEqList.slice(0, 10)); // Top 10 equipments
+            setBodyPartList(safeBpList);
             setExercises(safeExercises);
         } catch (error) {
             console.error('Failed to load exercise data:', error);
@@ -41,19 +42,22 @@ const ExerciseScreen = () => {
         }
     };
 
-    const handleEquipmentSelect = async (equipment: string) => {
+    const handleBodyPartSelect = async (bodyPart: string) => {
         try {
             setLoading(true);
-            setSelectedEquipment(equipment === selectedEquipment ? null : equipment);
-            if (equipment === selectedEquipment) {
+            const isDeselecting = bodyPart === selectedBodyPart;
+            setSelectedBodyPart(isDeselecting ? null : bodyPart);
+
+            if (isDeselecting) {
                 const allEx = await getAllExercises(20);
                 setExercises(allEx);
             } else {
-                const filteredEx = await getExercisesByEquipment(equipment);
+                const filteredEx = await getExercisesByBodyPart(bodyPart);
                 setExercises(filteredEx);
             }
         } catch (error) {
             console.error('Failed to filter exercises:', error);
+            setError(true);
         } finally {
             setLoading(false);
         }
@@ -64,12 +68,15 @@ const ExerciseScreen = () => {
             entering={FadeInUp.delay(index * 100)}
             layout={Layout.springify()}
         >
-            <Card style={styles.exerciseCard}>
+            <Card
+                style={styles.exerciseCard}
+                onPress={() => navigation.navigate('ExerciseDetail', { exercise: item })}
+            >
                 <Card.Cover source={{ uri: item.gifUrl }} style={styles.cardCover} />
                 <Card.Title
-                    title={item.name.charAt(0).toUpperCase() + item.name.slice(1)}
+                    title={item.name.split(' ').map((word: string) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
                     subtitle={`${item.bodyPart} | ${item.target}`}
-                    right={(props) => <IconButton {...props} icon="chevron-right" onPress={() => { }} />}
+                    right={(props) => <IconButton {...props} icon="chevron-right" />}
                 />
                 <Card.Content>
                     <View style={styles.chipRow}>
@@ -98,16 +105,16 @@ const ExerciseScreen = () => {
                 <FlatList
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    data={equipmentList}
+                    data={bodyPartList}
                     keyExtractor={(item) => item}
                     renderItem={({ item }) => (
                         <Chip
-                            selected={selectedEquipment === item}
-                            onPress={() => handleEquipmentSelect(item)}
+                            selected={selectedBodyPart === item}
+                            onPress={() => handleBodyPartSelect(item)}
                             style={styles.filterChip}
                             textStyle={styles.filterChipText}
                         >
-                            {item}
+                            {item.charAt(0).toUpperCase() + item.slice(1)}
                         </Chip>
                     )}
                     contentContainerStyle={styles.filterScroll}
