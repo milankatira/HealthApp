@@ -24,6 +24,7 @@ import StatCard from '../components/StatCard';
 import { getUserGoals, getUserProfile } from '../utils/storage';
 import { useAppTheme } from '../context/ThemeContext';
 import stepCounter from '../services/stepCounter';
+import notificationService from '../services/notificationService';
 
 const HomeScreen = () => {
     const theme = useTheme();
@@ -49,6 +50,9 @@ const HomeScreen = () => {
 
             // Initialize step counter
             await stepCounter.initialize();
+
+            // Schedule Smart Notifications (6 PM Daily)
+            await notificationService.scheduleDailyProgress();
 
             // Set up listener for real-time updates
             stepCounter.onStepCountUpdate(data => {

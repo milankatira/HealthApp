@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getUserProfile } from '../utils/storage';
+import notificationService from './notificationService';
 
 const {StepCounterModule} = NativeModules as any;
 
@@ -202,6 +203,9 @@ class StepCounterService {
       console.log(
         `Steps: ${this.currentSteps}, Active Min: ${activeMinutesIncrement > 0 ? '+5s' : '0'}`
       );
+
+      // Trigger Smart Notification Milestone
+      notificationService.triggerMilestoneNotification(this.currentSteps);
     }
   }
 
