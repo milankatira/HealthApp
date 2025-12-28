@@ -1,90 +1,88 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, View, Text, SafeAreaView, ScrollView, TouchableOpacity } from 'react-native';
 import GoogleFit, { BucketUnit } from 'react-native-google-fit';
+import { getUserGoals } from '../utils/storage';
 
 const ProgressScreen = () => {
     const [weeklyData, setWeeklyData] = useState<any[]>([]);
     const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
+    const [goals, setGoals] = useState({ steps: 10000, calories: 500 });
 
-    useEffect(() => {
-        const fetchWeeklyData = async () => {
-            const now = new Date();
-            // Start of day 6 days ago (total 7 days including today)
-            const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0);
+    const fetchWeeklyData = useCallback(async () => {
+        const userGoals = await getUserGoals();
+        setGoals(userGoals);
 
-            const options = {
-                startDate: start.toISOString(),
-                endDate: now.toISOString(),
-                bucketUnit: BucketUnit.DAY,
-                bucketInterval: 1,
-            };
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0);
 
-            console.log('--- FETCH WEEKLY DATA ---');
-            console.log('Range:', options.startDate, 'to', options.endDate);
-
-            // Safety guard: Don't call native methods if not authorized to prevent null pointer crash
-            if (!GoogleFit.isAuthorized) {
-                console.log('Google Fit not authorized, skipping weekly fetch');
-                return;
-            }
-
-            try {
-                const results = await GoogleFit.getDailyStepCountSamples(options);
-                if (results && results.length > 0) {
-                    // Similar priority logic as HomeScreen
-                    const mergedSource = results.find(s => s.source === 'com.google.android.gms:merge_step_deltas');
-                    const estimatedSource = results.find(s => s.source === 'com.google.android.gms:estimated_steps');
-                    const dataSource = mergedSource || estimatedSource || results[0];
-
-                    const steps = dataSource.steps || [];
-                    console.log('Processed Weekly Steps:', JSON.stringify(steps, null, 2));
-                    setWeeklyData(steps);
-                }
-            } catch (err) {
-                console.error('Error fetching weekly data:', err);
-            }
+        const options = {
+            startDate: start.toISOString(),
+            endDate: now.toISOString(),
+            bucketUnit: BucketUnit.DAY,
+            bucketInterval: 1,
         };
 
-        fetchWeeklyData();
+        if (!GoogleFit.isAuthorized) return;
+
+        try {
+            const results = await GoogleFit.getDailyStepCountSamples(options);
+            if (results && results.length > 0) {
+                const mergedSource = results.find(s => s.source === 'com.google.android.gms:merge_step_deltas');
+                const estimatedSource = results.find(s => s.source === 'com.google.android.gms:estimated_steps');
+                const dataSource = mergedSource || estimatedSource || results[0];
+                setWeeklyData(dataSource.steps || []);
+            }
+        } catch (err) {
+            console.error('Error fetching weekly data:', err);
+        }
     }, []);
+
+    useEffect(() => {
+        fetchWeeklyData();
+    }, [fetchWeeklyData]);
 
     const getDayName = (date: Date) => {
         return date.toLocaleDateString('en-US', { weekday: 'short' });
     };
 
-    const renderChart = () => {
-        // Create a map of the last 7 days
-        const last7Days: { date: Date; dayName: string; value: number; }[] = [];
+    const processDays = () => {
+        const days: { date: Date; dayName: string; value: number; achieved: boolean }[] = [];
         for (let i = 6; i >= 0; i--) {
             const date = new Date();
             date.setDate(date.getDate() - i);
             date.setHours(0, 0, 0, 0);
-            last7Days.push({
-                date: date,
+
+            const stepEntry = weeklyData.find(item => {
+                const itemDate = new Date(item.date || item.startDate);
+                return itemDate.getDate() === date.getDate() && itemDate.getMonth() === date.getMonth();
+            });
+
+            const value = stepEntry ? (stepEntry.value || 0) : 0;
+            days.push({
+                date,
                 dayName: getDayName(date),
-                value: 0
+                value,
+                achieved: value >= goals.steps
             });
         }
+        return days;
+    };
 
-        // Map data to the correct days
-        weeklyData.forEach(item => {
-            const itemDate = new Date(item.date || item.startDate);
-            const dayEntry = last7Days.find(d =>
-                d.date.getDate() === itemDate.getDate() &&
-                d.date.getMonth() === itemDate.getMonth()
-            );
-            if (dayEntry) {
-                dayEntry.value = item.value || 0;
-            }
-        });
+    const dailyStats = processDays();
+    const today = dailyStats[6];
 
-        // 1. Dynamic Scaling: Use peak steps of the week (min floor 5000)
-        const peakSteps = Math.max(...last7Days.map(d => d.value));
-        const chartMax = Math.max(peakSteps, 5000);
+    // Achievements calculation
+    const isGoalGetter = today.achieved;
+    const isApexWalker = today.value >= goals.steps * 1.5;
+    const isStreakAchieved = dailyStats.slice(4, 7).every(day => day.achieved); // Last 3 days
+
+    const renderChart = () => {
+        const peakSteps = Math.max(...dailyStats.map(d => d.value));
+        const chartMax = Math.max(peakSteps, goals.steps, 5000);
 
         return (
             <View style={styles.chart}>
-                {last7Days.map((day, index) => {
+                {dailyStats.map((day, index) => {
                     const barHeight = (day.value / chartMax) * 150;
                     const isToday = index === 6;
                     const isSelected = selectedDayIndex === index;
@@ -136,17 +134,17 @@ const ProgressScreen = () => {
                 <View style={styles.statsSection}>
                     <Text style={styles.sectionTitle}>Achievements</Text>
                     <View style={styles.badgeRow}>
-                        <View style={styles.badge}>
-                            <Text style={styles.badgeEmoji}>🏅</Text>
-                            <Text style={styles.badgeLabel}>Early Bird</Text>
+                        <View style={[styles.badge, !isGoalGetter && styles.badgeUnearned]}>
+                            <Text style={[styles.badgeEmoji, !isGoalGetter && styles.emojiUnearned]}>💎</Text>
+                            <Text style={styles.badgeLabel}>Goal Getter</Text>
                         </View>
-                        <View style={styles.badge}>
-                            <Text style={styles.badgeEmoji}>🔥</Text>
+                        <View style={[styles.badge, !isStreakAchieved && styles.badgeUnearned]}>
+                            <Text style={[styles.badgeEmoji, !isStreakAchieved && styles.emojiUnearned]}>🔥</Text>
                             <Text style={styles.badgeLabel}>3 Day Streak</Text>
                         </View>
-                        <View style={styles.badge}>
-                            <Text style={styles.badgeEmoji}>💎</Text>
-                            <Text style={styles.badgeLabel}>Goal Getter</Text>
+                        <View style={[styles.badge, !isApexWalker && styles.badgeUnearned]}>
+                            <Text style={[styles.badgeEmoji, !isApexWalker && styles.emojiUnearned]}>�</Text>
+                            <Text style={styles.badgeLabel}>Apex Walker</Text>
                         </View>
                     </View>
                 </View>
@@ -270,6 +268,13 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         textAlign: 'center',
         fontWeight: '600',
+    },
+    badgeUnearned: {
+        opacity: 0.3,
+        borderColor: 'rgba(255, 255, 255, 0.05)',
+    },
+    emojiUnearned: {
+        opacity: 0.5,
     },
 });
 
