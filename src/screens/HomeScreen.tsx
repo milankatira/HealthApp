@@ -19,7 +19,6 @@ const HomeScreen = () => {
     const [dailyCalories, setDailyCalories] = useState(0);
     const [goals, setGoals] = useState({ steps: 10000, calories: 500 });
     const [refreshing, setRefreshing] = useState(false);
-    const [lastSync, setLastSync] = useState<string | null>(null);
 
     const fetchData = useCallback(async () => {
         const userGoals = await getUserGoals();
@@ -78,8 +77,6 @@ const HomeScreen = () => {
                 console.log('Calculated Calories (kcal):', total);
                 setDailyCalories(total);
             }
-
-            setLastSync(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
         } catch (err) {
             console.error('Error in fetchData:', err);
         }
@@ -114,9 +111,6 @@ const HomeScreen = () => {
                         <Text style={styles.greeting}>{getTimeGreeting()}, Milan</Text>
                         <Text style={styles.subtitle}>Let's smash your goals today!</Text>
                     </View>
-                    {lastSync && (
-                        <Text style={styles.syncText}>Last sync: {lastSync}</Text>
-                    )}
                 </View>
 
                 <View style={styles.progressContainer}>
