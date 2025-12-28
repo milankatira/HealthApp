@@ -1,4 +1,4 @@
-package com.healthapp
+package com.milankatia.healthapp
 
 import android.app.Application
 import com.facebook.react.PackageList

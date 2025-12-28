@@ -1,4 +1,4 @@
-package com.healthapp
+package com.milankatia.healthapp
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
