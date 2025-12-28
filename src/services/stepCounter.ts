@@ -6,6 +6,7 @@ import {
   DeviceEventEmitter,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getUserProfile } from '../utils/storage';
 
 const {StepCounterModule} = NativeModules as any;
 
@@ -14,6 +15,7 @@ export interface DailyStepData {
   steps: number;
   distance: number; // in meters
   calories: number;
+  activeMinutes: number; // WHO Guideline Tracking
   timestamp: number;
 }
 
@@ -100,6 +102,7 @@ class StepCounterService {
           steps: 0,
           distance: 0,
           calories: 0,
+          activeMinutes: data.activeMinutes || 0,
           timestamp: Date.now(),
           ...data,
         };
@@ -159,20 +162,45 @@ class StepCounterService {
       // Calculate distance (average stride length ~ 0.78m)
       const distance = this.currentSteps * 0.78;
 
-      // Calculate calories (rough estimation: 0.04 calories per step per kg)
-      const calories = this.currentSteps * 0.04 * 70; // assuming 70kg
+      // Calculate calories using MET (Metabolic Equivalent of Task)
+      // Standard walking MET is ~3.5
+      // Formula: (MET * 3.5 * weight in kg) / 200 * duration in minutes
+      // Simplified per step: Steps * 0.04 is decent, but let's use weight factor
+      // New factor: Weight * 0.0005 per step (approximate)
+      this.calculateCalories(this.currentSteps).then(calories => {
+          this.saveStepData({
+            steps: this.currentSteps,
+            distance: distance,
+            calories: calories,
+            timestamp: Date.now(),
+          });
+      });
 
-      this.saveStepData({
-        steps: this.currentSteps,
-        distance: distance,
-        calories: calories,
-        timestamp: Date.now(),
+      // Calculate Cadence (Steps per minute, roughly approximated from update interval)
+      const stepDelta = stepCount - this.currentSteps;
+      // Assuming updates come every ~5 seconds in simulation or native
+      const cadence = stepDelta * 12; // 5s * 12 = 60s
+
+      // WHO Guideline: >100 steps/min is "Moderate Activity"
+      const isActiveZone = cadence > 100;
+      const activeMinutesIncrement = isActiveZone ? (5 / 60) : 0; // 5 seconds in minutes
+
+      this.calculateCalories(this.currentSteps).then(calories => {
+          this.getDailySteps(new Date().toISOString().split('T')[0]).then(oldData => {
+              const currentActiveMinutes = oldData?.activeMinutes || 0;
+
+              this.saveStepData({
+                steps: this.currentSteps,
+                distance: distance,
+                calories: calories,
+                activeMinutes: currentActiveMinutes + activeMinutesIncrement,
+                timestamp: Date.now(),
+              });
+          });
       });
 
       console.log(
-        `Steps updated: ${this.currentSteps}, Distance: ${(
-          distance / 1000
-        ).toFixed(2)}km`,
+        `Steps: ${this.currentSteps}, Active Min: ${activeMinutesIncrement > 0 ? '+5s' : '0'}`
       );
     }
   }
@@ -222,8 +250,20 @@ class StepCounterService {
     return this.currentSteps * 0.78; // in meters
   }
 
-  getCurrentCalories(): number {
-    return this.currentSteps * 0.04 * 70; // assuming 70kg
+  async calculateCalories(steps: number): Promise<number> {
+      try {
+          const profile = await getUserProfile();
+          const weight = profile.weight || 70; // Fallback to 70kg
+          // Factor: 0.04 kcal per step for 70kg person -> 0.04 / 70 = 0.00057 per kg per step
+          const caloriesPerStepPerKg = 0.00057;
+          return steps * weight * caloriesPerStepPerKg;
+      } catch (error) {
+          return steps * 0.04; // Fallback
+      }
+  }
+
+  async getCurrentCalories(): Promise<number> {
+    return this.calculateCalories(this.currentSteps);
   }
 
   isTrackingActive(): boolean {
@@ -268,6 +308,7 @@ class StepCounterService {
           steps: 0,
           distance: 0,
           calories: 0,
+          activeMinutes: 0,
           timestamp: Date.now(),
         });
       }
@@ -285,6 +326,7 @@ class StepCounterService {
       steps: 0,
       distance: 0,
       calories: 0,
+      activeMinutes: 0,
       timestamp: Date.now(),
     });
   }
@@ -294,6 +336,7 @@ class StepCounterService {
     steps: number;
     distance: string;
     calories: number;
+    activeMinutes: number;
     goalProgress: number;
   }> {
     const today = new Date().toISOString().split('T')[0];
@@ -302,6 +345,7 @@ class StepCounterService {
     const steps = todayData?.steps || 0;
     const distance = ((steps * 0.78) / 1000).toFixed(2); // Convert to km
     const calories = todayData?.calories || 0;
+    const activeMinutes = todayData?.activeMinutes || 0;
 
     // Assuming 10,000 steps as default goal
     const goalProgress = Math.min(100, (steps / 10000) * 100);
@@ -310,6 +354,7 @@ class StepCounterService {
       steps,
       distance,
       calories,
+      activeMinutes: Math.floor(activeMinutes),
       goalProgress,
     };
   }

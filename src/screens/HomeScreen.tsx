@@ -32,6 +32,7 @@ const HomeScreen = () => {
     const [dailySteps, setDailySteps] = useState(0);
     const [dailyDistance, setDailyDistance] = useState(0);
     const [dailyCalories, setDailyCalories] = useState(0);
+    const [activeMinutes, setActiveMinutes] = useState(0);
     const [goals, setGoals] = useState({ steps: 10000, calories: 500 });
     const [refreshing, setRefreshing] = useState(false);
 
@@ -54,6 +55,8 @@ const HomeScreen = () => {
                 setDailySteps(data.steps);
                 setDailyDistance(data.distance);
                 setDailyCalories(data.calories);
+                setActiveMinutes(data.activeMinutes);
+                setActiveMinutes(data.activeMinutes);
             });
         };
 
@@ -77,6 +80,8 @@ const HomeScreen = () => {
         setDailySteps(todayStats.steps);
         setDailyDistance(parseFloat(todayStats.distance) * 1000); // Convert km to meters for internal use
         setDailyCalories(todayStats.calories);
+        setActiveMinutes(todayStats.activeMinutes);
+        setActiveMinutes(todayStats.activeMinutes);
     }, []);
 
     useEffect(() => {
@@ -139,6 +144,50 @@ const HomeScreen = () => {
                         label={profile.name.substring(0, 1).toUpperCase() || 'MK'}
                         style={styles.avatar}
                     />
+                </Animated.View>
+
+                {/* WHO Active Minutes Card - Compact Fitbit Style */}
+                <Animated.View entering={FadeInDown.delay(100).duration(800)} style={{ marginBottom: 16 }}>
+                    <Surface
+                        style={[
+                            styles.mainCard,
+                            {
+                                backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF',
+                                paddingHorizontal: 20,
+                                paddingVertical: 16, // Reduced padding for compactness
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                borderLeftWidth: 4,
+                                borderLeftColor: theme.colors.primary, // Changed to Primary color
+                            },
+                        ]}
+                        elevation={2}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <View style={{
+                                width: 40, height: 40, borderRadius: 20,
+                                backgroundColor: isDarkMode ? 'rgba(45, 212, 191, 0.1)' : '#F0FDFA',
+                                justifyContent: 'center', alignItems: 'center', marginRight: 12
+                            }}>
+                                <MaterialCommunityIcons name="lightning-bolt" size={24} color={theme.colors.primary} />
+                            </View>
+                            <View>
+                                <Text variant="titleSmall" style={{ fontWeight: 'bold' }}>Active Minutes</Text>
+                                <Text variant="bodySmall" style={{ opacity: 0.6 }}>WHO Goal: 150/wk</Text>
+                            </View>
+                        </View>
+
+                        <View style={{ alignItems: 'flex-end' }}>
+                            <Text variant="titleMedium" style={{ fontWeight: 'bold', color: theme.colors.primary }}>
+                                {activeMinutes} <Text variant="bodySmall" style={{ opacity: 0.6 }}>min</Text>
+                            </Text>
+                            <ProgressBar
+                                progress={Math.min(1, activeMinutes / 150)}
+                                color={theme.colors.primary}
+                                style={{ width: 60, height: 4, borderRadius: 2, marginTop: 4 }}
+                            />
+                        </View>
+                    </Surface>
                 </Animated.View>
 
                 <Animated.View
