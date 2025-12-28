@@ -21,6 +21,7 @@ import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunity
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
 import ProgressRing from '../components/ProgressRing';
 import StatCard from '../components/StatCard';
+import WeeklyProgressChart from '../components/WeeklyProgressChart';
 import { getUserGoals, getUserProfile } from '../utils/storage';
 import { useAppTheme } from '../context/ThemeContext';
 import stepCounter from '../services/stepCounter';
@@ -284,6 +285,11 @@ const HomeScreen = () => {
                     </Surface>
                 </Animated.View>
 
+                {/* Weekly Graph Section */}
+                <Animated.View entering={FadeInDown.delay(300).duration(800)} style={{ marginBottom: 24 }}>
+                    <WeeklyProgressChart />
+                </Animated.View>
+
                 <Text style={styles.sectionTitle}>Daily Progress</Text>
 
                 <Animated.View entering={FadeInRight.delay(400).duration(800)}>
@@ -357,7 +363,7 @@ const HomeScreen = () => {
                     </Card>
                 </Animated.View>
             </ScrollView>
-        </SafeAreaView>
+        </SafeAreaView >
     );
 };
 

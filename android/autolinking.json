@@ -3,6 +3,30 @@
   "reactNativePath": "/Users/milankatia/Desktop/personal/HealthApp/node_modules/react-native",
   "reactNativeVersion": "0.76",
   "dependencies": {
+    "@notifee/react-native": {
+      "root": "/Users/milankatia/Desktop/personal/HealthApp/node_modules/@notifee/react-native",
+      "name": "@notifee/react-native",
+      "platforms": {
+        "ios": {
+          "podspecPath": "/Users/milankatia/Desktop/personal/HealthApp/node_modules/@notifee/react-native/RNNotifee.podspec",
+          "version": "9.1.8",
+          "configurations": [],
+          "scriptPhases": []
+        },
+        "android": {
+          "sourceDir": "/Users/milankatia/Desktop/personal/HealthApp/node_modules/@notifee/react-native/android",
+          "packageImportPath": "import io.invertase.notifee.NotifeePackage;",
+          "packageInstance": "new NotifeePackage()",
+          "buildTypes": [],
+          "componentDescriptors": [],
+          "cmakeListsPath": "/Users/milankatia/Desktop/personal/HealthApp/node_modules/@notifee/react-native/android/build/generated/source/codegen/jni/CMakeLists.txt",
+          "cxxModuleCMakeListsModuleName": null,
+          "cxxModuleCMakeListsPath": null,
+          "cxxModuleHeaderName": null,
+          "isPureCxxDependency": false
+        }
+      }
+    },
     "@react-native-async-storage/async-storage": {
       "root": "/Users/milankatia/Desktop/personal/HealthApp/node_modules/@react-native-async-storage/async-storage",
       "name": "@react-native-async-storage/async-storage",
