@@ -11,9 +11,18 @@ import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import com.facebook.react.defaults.DefaultReactNativeHost
 import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.soloader.SoLoader
+import com.facebook.react.bridge.ReactApplicationContext
 
 
 class MainApplication : Application(), ReactApplication {
+
+  companion object {
+    private var reactApplicationContext: ReactApplicationContext? = null
+    
+    fun getReactContext(): ReactApplicationContext? {
+      return reactApplicationContext
+    }
+  }
 
   override val reactNativeHost: ReactNativeHost =
       object : DefaultReactNativeHost(this) {
@@ -29,6 +38,11 @@ class MainApplication : Application(), ReactApplication {
 
         override val isNewArchEnabled: Boolean = BuildConfig.IS_NEW_ARCHITECTURE_ENABLED
         override val isHermesEnabled: Boolean = BuildConfig.IS_HERMES_ENABLED
+        
+        override fun onCreate() {
+          super.onCreate()
+          reactApplicationContext = reactApplicationContext
+        }
       }
 
   override val reactHost: ReactHost
