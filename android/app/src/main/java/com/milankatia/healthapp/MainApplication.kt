@@ -17,10 +17,23 @@ import com.facebook.react.bridge.ReactApplicationContext
 class MainApplication : Application(), ReactApplication {
 
   companion object {
-    private var reactApplicationContext: ReactApplicationContext? = null
-    
+    @JvmStatic
     fun getReactContext(): ReactApplicationContext? {
-      return reactApplicationContext
+      return try {
+        (getCurrentApplication() as? MainApplication)?.getReactApplicationContext()
+      } catch (e: Exception) {
+        null
+      }
+    }
+    
+    private fun getCurrentApplication(): Application? {
+      return try {
+        Class.forName("android.app.ActivityThread")
+          .getMethod("currentApplication")
+          .invoke(null) as? Application
+      } catch (e: Exception) {
+        null
+      }
     }
   }
 
@@ -38,11 +51,6 @@ class MainApplication : Application(), ReactApplication {
 
         override val isNewArchEnabled: Boolean = BuildConfig.IS_NEW_ARCHITECTURE_ENABLED
         override val isHermesEnabled: Boolean = BuildConfig.IS_HERMES_ENABLED
-        
-        override fun onCreate() {
-          super.onCreate()
-          reactApplicationContext = reactApplicationContext
-        }
       }
 
   override val reactHost: ReactHost
@@ -54,6 +62,14 @@ class MainApplication : Application(), ReactApplication {
     if (BuildConfig.IS_NEW_ARCHITECTURE_ENABLED) {
       // If you opted-in for the New Architecture, we load the native entry point for this app.
       load()
+    }
+  }
+  
+  fun getReactApplicationContext(): ReactApplicationContext? {
+    return try {
+      reactNativeHost.reactInstanceManager.currentReactContext as? ReactApplicationContext
+    } catch (e: Exception) {
+      null
     }
   }
 }
