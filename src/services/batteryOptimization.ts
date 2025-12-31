@@ -1,5 +1,7 @@
-import {Platform, PermissionsAndroid, Alert, Linking} from 'react-native';
+import {Platform, Alert, Linking, NativeModules} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const {PowerManagerModule} = NativeModules as any;
 
 export interface BatteryOptimizationSettings {
   ignoreBatteryOptimizations: boolean;
@@ -28,14 +30,7 @@ class BatteryOptimizationManager {
 
   async initialize(): Promise<void> {
     console.log('Initializing battery optimization manager');
-
-    // Load saved settings
     await this.loadSettings();
-
-    // Check and request necessary permissions
-    if (Platform.OS === 'android') {
-      await this.checkAndroidBatteryOptimizations();
-    }
   }
 
   private async loadSettings(): Promise<void> {
@@ -60,72 +55,79 @@ class BatteryOptimizationManager {
     }
   }
 
-  private async checkAndroidBatteryOptimizations(): Promise<void> {
-    if (typeof Platform.Version === 'number' && Platform.Version >= 23) {
-      try {
-        // Check if battery optimizations are ignored
-        const hasPermission = await PermissionsAndroid.check(
-          PermissionsAndroid.PERMISSIONS.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-        );
+  async checkAndRequestIgnoreBatteryOptimizations(): Promise<boolean> {
+    if (Platform.OS !== 'android') {
+      return true;
+    }
 
-        if (!hasPermission && this.settings.ignoreBatteryOptimizations) {
-          await this.requestIgnoreBatteryOptimizations();
-        }
-      } catch (error) {
-        console.error('Error checking battery optimizations:', error);
+    try {
+      const isIgnoring = await this.isIgnoringBatteryOptimizations();
+
+      if (!isIgnoring && this.settings.ignoreBatteryOptimizations) {
+        return new Promise<boolean>(resolve => {
+          Alert.alert(
+            'Battery Optimization',
+            'To ensure accurate step tracking even when the app is closed, please disable battery optimization for HealthApp.',
+            [
+              {
+                text: 'Open Settings',
+                onPress: () => {
+                  this.openBatteryOptimizationSettings();
+                  resolve(true);
+                },
+              },
+              {
+                text: 'Later',
+                style: 'cancel',
+                onPress: () => resolve(false),
+              },
+            ],
+          );
+        });
       }
+
+      return isIgnoring;
+    } catch (error) {
+      console.error('Error checking battery optimizations:', error);
+      return false;
     }
   }
 
-  private async requestIgnoreBatteryOptimizations(): Promise<void> {
-    try {
-      const granted = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-      );
+  async isIgnoringBatteryOptimizations(): Promise<boolean> {
+    if (Platform.OS !== 'android') {
+      return true;
+    }
 
-      if (granted === PermissionsAndroid.RESULTS.GRANTED) {
-        console.log('Battery optimization permission granted');
-        this.openBatteryOptimizationSettings();
-      } else {
-        console.log('Battery optimization permission denied');
-        this.showBatteryOptimizationDialog();
+    try {
+      if (Platform.Version >= 23 && PowerManagerModule) {
+        const isIgnoring =
+          await PowerManagerModule.isIgnoringBatteryOptimizations();
+        return isIgnoring;
+      }
+      return true;
+    } catch (error) {
+      return true;
+    }
+  }
+
+  openBatteryOptimizationSettings(): void {
+    try {
+      if (Platform.OS === 'android') {
+        Linking.openSettings();
       }
     } catch (error) {
-      console.error('Error requesting battery optimization permission:', error);
+      console.error('Error opening battery settings:', error);
     }
   }
 
-  private openBatteryOptimizationSettings(): void {
+  showBatteryOptimizationDialog(): void {
     Alert.alert(
-      'Battery Optimization',
-      'To ensure accurate step tracking in background, please disable battery optimization for this app.',
+      'Battery Optimization Recommended',
+      'For the best step tracking experience, please disable battery optimization for HealthApp in your device settings.',
       [
         {
           text: 'Open Settings',
-          onPress: () => {
-            if (Platform.OS === 'android') {
-              Linking.openSettings();
-            }
-          },
-        },
-        {
-          text: 'Later',
-          style: 'cancel',
-        },
-      ],
-    );
-  }
-
-  private showBatteryOptimizationDialog(): void {
-    Alert.alert(
-      'Battery Optimization Recommended',
-      'For the best step tracking experience, we recommend disabling battery optimization. This may affect battery life slightly but ensures accurate tracking.',
-      [
-        {
-          text: 'Enable',
-          onPress: () => {
-            Linking.openSettings();
-          },
+          onPress: () => this.openBatteryOptimizationSettings(),
         },
         {
           text: 'Skip',
@@ -135,63 +137,52 @@ class BatteryOptimizationManager {
     );
   }
 
-  // Adaptive sensor frequency based on activity and battery level
   getSensorFrequency(): number {
     if (!this.settings.adaptiveFrequency) {
-      return this.settings.highAccuracyMode ? 50 : 100; // ms
+      return this.settings.highAccuracyMode ? 50 : 100;
     }
 
-    const now = new Date();
-    const hour = now.getHours();
+    const hour = new Date().getHours();
 
-    // Night mode - reduce frequency
     if (this.settings.nightMode && (hour >= 22 || hour <= 6)) {
-      return 500; // 500ms at night
+      return 500;
     }
 
-    // Daytime normal frequency
-    return this.settings.highAccuracyMode ? 50 : 100; // ms
+    return this.settings.highAccuracyMode ? 50 : 100;
   }
 
-  // Background task frequency based on settings
   getBackgroundTaskFrequency(): number {
     if (!this.settings.allowBackgroundActivity) {
-      return 0; // No background tasks
+      return 0;
     }
 
     if (this.settings.adaptiveFrequency) {
-      const now = new Date();
-      const hour = now.getHours();
+      const hour = new Date().getHours();
 
-      // Night mode - less frequent background checks
       if (this.settings.nightMode && (hour >= 22 || hour <= 6)) {
-        return 600000; // 10 minutes
+        return 600000;
       }
     }
 
-    return 300000; // 5 minutes normal
+    return 300000;
   }
 
-  // Wake lock duration based on settings
   getWakeLockDuration(): number {
     if (!this.settings.allowBackgroundActivity) {
       return 0;
     }
 
     if (this.settings.adaptiveFrequency) {
-      const now = new Date();
-      const hour = now.getHours();
+      const hour = new Date().getHours();
 
-      // Night mode - minimal wake lock
       if (this.settings.nightMode && (hour >= 22 || hour <= 6)) {
-        return 60000; // 1 minute
+        return 60000;
       }
     }
 
-    return 600000; // 10 minutes normal
+    return 600000;
   }
 
-  // Update settings
   async updateSetting<K extends keyof BatteryOptimizationSettings>(
     key: K,
     value: BatteryOptimizationSettings[K],
@@ -199,44 +190,44 @@ class BatteryOptimizationManager {
     this.settings[key] = value;
     await this.saveSettings();
 
-    // If battery optimization setting changed, check permissions
     if (key === 'ignoreBatteryOptimizations' && Platform.OS === 'android') {
-      await this.checkAndroidBatteryOptimizations();
+      await this.checkAndRequestIgnoreBatteryOptimizations();
     }
   }
 
-  // Get current settings
   getSettings(): BatteryOptimizationSettings {
     return {...this.settings};
   }
 
-  // Check if background activity is allowed
   isBackgroundActivityAllowed(): boolean {
     return this.settings.allowBackgroundActivity;
   }
 
-  // Check if high accuracy mode is enabled
   isHighAccuracyMode(): boolean {
     return this.settings.highAccuracyMode;
   }
 
-  // Check if adaptive frequency is enabled
   isAdaptiveFrequencyEnabled(): boolean {
     return this.settings.adaptiveFrequency;
   }
 
-  // Check if night mode is enabled
   isNightModeEnabled(): boolean {
     return this.settings.nightMode;
   }
 
-  // Get battery optimization recommendations
   async getBatteryOptimizationRecommendations(): Promise<string[]> {
     const recommendations: string[] = [];
 
-    if (!this.settings.ignoreBatteryOptimizations) {
+    try {
+      const isIgnoring = await this.isIgnoringBatteryOptimizations();
+      if (!isIgnoring && this.settings.ignoreBatteryOptimizations) {
+        recommendations.push(
+          'Enable "Ignore Battery Optimizations" for better background tracking',
+        );
+      }
+    } catch (e) {
       recommendations.push(
-        'Enable "Ignore Battery Optimizations" for better background tracking',
+        'Check "Ignore Battery Optimizations" settings for reliable tracking',
       );
     }
 
@@ -261,22 +252,18 @@ class BatteryOptimizationManager {
     return recommendations;
   }
 
-  // Optimize for current battery level (if we could access it)
   optimizeForBatteryLevel(batteryLevel: number): void {
     if (!this.settings.adaptiveFrequency) return;
 
     if (batteryLevel < 20) {
-      // Low battery - switch to power saving
       this.settings.highAccuracyMode = false;
       console.log('Switching to power saving mode due to low battery');
     } else if (batteryLevel > 80) {
-      // High battery - can use high accuracy
       this.settings.highAccuracyMode = true;
       console.log('Switching to high accuracy mode with sufficient battery');
     }
   }
 
-  // Reset to default settings
   async resetToDefaults(): Promise<void> {
     this.settings = {
       ignoreBatteryOptimizations: true,

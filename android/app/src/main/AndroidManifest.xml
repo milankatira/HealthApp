@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
@@ -7,12 +8,21 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
 
     <queries>
         <package android:name="com.google.android.apps.fitness" />
+        <intent>
+            <action android:name="android.settings.APPLICATION_DETAILS_SETTINGS" />
+        </intent>
     </queries>
 
     <application
@@ -22,7 +32,10 @@
       android:roundIcon="@mipmap/ic_launcher_round"
       android:allowBackup="false"
       android:theme="@style/AppTheme"
-      android:supportsRtl="true">
+      android:supportsRtl="true"
+      android:enableOnBackInvokedCallback="true"
+      tools:targetApi="tiramisu">
+
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"
@@ -41,19 +54,34 @@
         android:name=".StepCounterService"
         android:enabled="true"
         android:exported="false"
-        android:foregroundServiceType="dataSync" />
+        android:stopWithTask="false"
+        android:foregroundServiceType="health|specialUse"
+        tools:targetApi="q">
+        <property
+            android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+            android:value="step_counter" />
+      </service>
 
       <!-- Boot Receiver for auto-start -->
       <receiver
         android:name=".BootReceiver"
         android:enabled="true"
-        android:exported="true">
-        <intent-filter android:priority="1000">
+        android:exported="true"
+        android:directBootAware="true">
+        <intent-filter android:priority="1000" android:exported="true">
           <action android:name="android.intent.action.BOOT_COMPLETED" />
+          <action android:name="android.intent.action.QUICKBOOT_POWERON" />
           <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
           <action android:name="android.intent.action.PACKAGE_REPLACED" />
-          <data android:scheme="package" />
+          <action android:name="android.intent.action.PACKAGE_RESTARTED" />
         </intent-filter>
       </receiver>
+
+      <!-- WorkManager initializer -->
+      <provider
+        android:name="androidx.startup.InitializationProvider"
+        android:authorities="${applicationId}.androidx-startup"
+        android:exported="false"
+        tools:node="merge" />
     </application>
 </manifest>

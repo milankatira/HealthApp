@@ -9,7 +9,10 @@ import java.util.Collections
 
 class StepCounterPackage : ReactPackage {
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> {
-        return listOf(StepCounterModule(reactContext))
+        return listOf(
+            StepCounterModule(reactContext),
+            PowerManagerModule(reactContext)
+        )
     }
 
     override fun createViewManagers(reactContext: ReactApplicationContext): List<com.facebook.react.uimanager.ViewManager<*, *>> {
