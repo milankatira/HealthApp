@@ -306,6 +306,18 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
           styles.loadingContent,
           {backgroundColor: theme.colors.background},
         ]}>
+        <View style={styles.loadingTitleSection}>
+          <Shimmer
+            width={80}
+            height={12}
+            style={{marginBottom: 8, borderRadius: 4}}
+          />
+          <Shimmer
+            width="80%"
+            height={32}
+            style={{borderRadius: 8, marginBottom: SPACING.lg}}
+          />
+        </View>
         <View style={styles.loadingStatsRow}>
           {[1, 2, 3].map(i => (
             <View key={i} style={styles.loadingStatBox}>
@@ -545,7 +557,11 @@ const styles = StyleSheet.create({
   },
   videoMetaText: {fontSize: 12},
   loadingHeader: {width: '100%', height: 340},
-  loadingContent: {flex: 1},
+  loadingContent: {
+    flex: 1,
+    padding: SPACING.lg,
+    paddingTop: SPACING.lg,
+  },
   loadingStatsRow: {
     flexDirection: 'row',
     gap: SPACING.sm,
@@ -556,6 +572,9 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     borderRadius: BORDER_RADIUS.lg,
     alignItems: 'center',
+  },
+  loadingTitleSection: {
+    marginBottom: SPACING.lg,
   },
   loadingSection: {marginBottom: SPACING.lg},
   loadingInstructions: {gap: SPACING.md},
