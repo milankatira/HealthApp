@@ -16,26 +16,34 @@ import {useAppTheme} from '../context/ThemeContext';
 const Tab = createBottomTabNavigator();
 const LearnStack = createStackNavigator();
 
-const LearnStackNavigator = () => (
-  <LearnStack.Navigator>
-    <LearnStack.Screen
-      name="LearnMain"
-      component={ExerciseScreen}
-      options={{headerShown: false}}
-    />
-    <LearnStack.Screen
-      name="ExerciseDetail"
-      component={ExerciseDetailScreen}
-      options={{
-        title: 'Exercise Details',
-        headerBackTitle: 'Back',
-        headerStyle: {backgroundColor: COLORS.backgroundDark},
-        headerTintColor: '#fff',
-        headerTitleStyle: {fontWeight: '600'},
-      }}
-    />
-  </LearnStack.Navigator>
-);
+const LearnStackNavigator = () => {
+  const {isDarkMode} = useAppTheme();
+  const headerBackground = isDarkMode
+    ? COLORS.surfaceDark
+    : COLORS.surfaceLight;
+  const headerTintColor = isDarkMode ? '#fff' : '#0F172A';
+
+  return (
+    <LearnStack.Navigator>
+      <LearnStack.Screen
+        name="LearnMain"
+        component={ExerciseScreen}
+        options={{headerShown: false}}
+      />
+      <LearnStack.Screen
+        name="ExerciseDetail"
+        component={ExerciseDetailScreen}
+        options={{
+          title: 'Exercise Details',
+          headerBackTitle: 'Back',
+          headerStyle: {backgroundColor: headerBackground},
+          headerTintColor: headerTintColor,
+          headerTitleStyle: {fontWeight: '600'},
+        }}
+      />
+    </LearnStack.Navigator>
+  );
+};
 
 const AppNavigator = () => {
   const {isDarkMode} = useAppTheme();

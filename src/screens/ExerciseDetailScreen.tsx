@@ -97,10 +97,17 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
 
   const renderTitle = () => (
     <View style={styles.titleSection}>
-      <Text variant="labelMedium" style={styles.categoryLabel}>
+      <Text
+        variant="labelMedium"
+        style={[styles.categoryLabel, {color: COLORS.primary}]}>
         {detail?.bodyPart?.toUpperCase() || 'EXERCISE'}
       </Text>
-      <Text variant="headlineMedium" style={styles.exerciseTitle}>
+      <Text
+        variant="headlineMedium"
+        style={[
+          styles.exerciseTitle,
+          {color: isDarkMode ? '#FFFFFF' : '#0F172A'},
+        ]}>
         {detail?.name
           ?.split(' ')
           .map((word: string) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -128,10 +135,20 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
             color={COLORS.primary}
           />
         </View>
-        <Text variant="labelSmall" style={styles.statLabel}>
+        <Text
+          variant="labelSmall"
+          style={[
+            styles.statLabel,
+            {color: isDarkMode ? '#8E8E93' : '#6B7280'},
+          ]}>
           Target Muscle
         </Text>
-        <Text variant="titleSmall" style={styles.statValue}>
+        <Text
+          variant="titleSmall"
+          style={[
+            styles.statValue,
+            {color: isDarkMode ? '#FFFFFF' : '#1A1A1A'},
+          ]}>
           {detail?.target || 'N/A'}
         </Text>
       </Surface>
@@ -152,10 +169,20 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
             color={COLORS.secondary}
           />
         </View>
-        <Text variant="labelSmall" style={styles.statLabel}>
+        <Text
+          variant="labelSmall"
+          style={[
+            styles.statLabel,
+            {color: isDarkMode ? '#8E8E93' : '#6B7280'},
+          ]}>
           Equipment
         </Text>
-        <Text variant="titleSmall" style={styles.statValue}>
+        <Text
+          variant="titleSmall"
+          style={[
+            styles.statValue,
+            {color: isDarkMode ? '#FFFFFF' : '#1A1A1A'},
+          ]}>
           {detail?.equipment || 'Bodyweight'}
         </Text>
       </Surface>
@@ -173,10 +200,20 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
             color={COLORS.accent}
           />
         </View>
-        <Text variant="labelSmall" style={styles.statLabel}>
+        <Text
+          variant="labelSmall"
+          style={[
+            styles.statLabel,
+            {color: isDarkMode ? '#8E8E93' : '#6B7280'},
+          ]}>
           Secondary
         </Text>
-        <Text variant="titleSmall" style={styles.statValue}>
+        <Text
+          variant="titleSmall"
+          style={[
+            styles.statValue,
+            {color: isDarkMode ? '#FFFFFF' : '#1A1A1A'},
+          ]}>
           {detail?.secondaryMuscles?.[0] || 'None'}
         </Text>
       </Surface>
@@ -268,24 +305,9 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
                 <Text
                   numberOfLines={2}
                   variant="bodyMedium"
-                  style={[styles.videoTitle, {color: theme.colors.onSurface}]}>
+                  style={styles.videoTitle}>
                   {item.video?.title || 'Exercise Tutorial'}
                 </Text>
-                <View style={styles.videoMeta}>
-                  <MaterialCommunityIcons
-                    name="youtube"
-                    size={14}
-                    color={theme.colors.onSurfaceVariant}
-                  />
-                  <Text
-                    variant="bodySmall"
-                    style={[
-                      styles.videoMetaText,
-                      {color: theme.colors.onSurfaceVariant},
-                    ]}>
-                    YouTube
-                  </Text>
-                </View>
               </View>
             </Surface>
           </TouchableOpacity>
@@ -355,20 +377,6 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
             ))}
           </View>
         </View>
-        <View style={styles.loadingSection}>
-          <Shimmer width={80} height={20} style={{marginBottom: SPACING.md}} />
-          <View style={styles.loadingVideos}>
-            {[1, 2, 3].map(i => (
-              <View key={i} style={styles.loadingVideoCard}>
-                <Shimmer width="100%" height={100} />
-                <View style={{padding: SPACING.sm}}>
-                  <Shimmer width="100%" height={16} style={{marginBottom: 4}} />
-                  <Shimmer width="60%" height={14} />
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
       </View>
     </View>
   );
@@ -402,14 +410,7 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
             </Text>
             {renderInstructions()}
           </View>
-          <View style={styles.section}>
-            <Text
-              variant="titleMedium"
-              style={[styles.sectionTitle, {color: theme.colors.onBackground}]}>
-              Videos
-            </Text>
-            {renderVideos()}
-          </View>
+          {renderVideos()}
           <View style={styles.bottomSpacing} />
         </View>
       </Animated.ScrollView>
@@ -451,14 +452,12 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
   },
   categoryLabel: {
-    color: COLORS.primary,
     fontWeight: '700',
     marginBottom: 4,
     fontSize: 12,
     letterSpacing: 1,
   },
   exerciseTitle: {
-    color: COLORS.textPrimaryDark,
     fontWeight: '800',
     fontSize: 28,
     lineHeight: 34,
@@ -481,13 +480,11 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm,
   },
   statLabel: {
-    color: COLORS.textSecondaryDark,
     fontWeight: '600',
     marginBottom: 2,
     fontSize: 10,
   },
   statValue: {
-    color: COLORS.textPrimaryDark,
     fontWeight: '700',
     textTransform: 'capitalize',
     fontSize: 12,
@@ -548,7 +545,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   videoInfo: {padding: SPACING.sm},
-  videoTitle: {fontWeight: '600'},
+  videoTitle: {fontWeight: '600', color: '#1A1A1A'},
   videoMeta: {
     flexDirection: 'row',
     alignItems: 'center',
