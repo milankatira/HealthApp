@@ -8,11 +8,9 @@ import {
   ActivityIndicator,
   TouchableOpacity,
   Linking,
-  SafeAreaView,
   StatusBar,
-  Platform,
 } from 'react-native';
-import {Text, useTheme, Chip, Surface} from 'react-native-paper';
+import {Text, useTheme, Surface} from 'react-native-paper';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
 import {
@@ -25,7 +23,6 @@ import {useAppTheme} from '../context/ThemeContext';
 import {COLORS, SPACING, BORDER_RADIUS} from '../theme';
 
 const {width} = Dimensions.get('window');
-const IMAGE_HEIGHT = width * 1.1;
 
 const ExerciseDetailScreen = ({route, navigation}: any) => {
   const exerciseId = route?.params?.exerciseId;
@@ -64,66 +61,29 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
   };
 
   const renderHeader = () => (
-    <View style={styles.imageWrapper}>
-      {imageLoading ? (
-        <Shimmer width="100%" height={IMAGE_HEIGHT} />
-      ) : (
-        <Image
-          source={getExerciseImageSource(exerciseId)}
-          style={styles.headerImage}
-          resizeMode="cover"
-        />
-      )}
-      <View
-        style={[
-          styles.gradientOverlay,
-          isDarkMode && {backgroundColor: 'rgba(0,0,0,0.7)'},
-        ]}>
-        <TouchableOpacity
-          style={[
-            styles.backButton,
-            {
-              backgroundColor: isDarkMode
-                ? 'rgba(255,255,255,0.15)'
-                : 'rgba(0,0,0,0.3)',
-            },
-          ]}
-          onPress={() => navigation.goBack()}>
-          <MaterialCommunityIcons
-            name="arrow-left"
-            size={24}
-            color={isDarkMode ? '#fff' : '#fff'}
+    <View style={styles.headerBox}>
+      <View style={styles.imageContainer}>
+        {imageLoading ? (
+          <Shimmer width="100%" height="100%" />
+        ) : (
+          <Image
+            source={getExerciseImageSource(exerciseId)}
+            style={styles.exerciseImage}
+            resizeMode="cover"
           />
+        )}
+      </View>
+      <View style={styles.infoOverlay}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}>
+          <MaterialCommunityIcons name="arrow-left" size={24} color="#fff" />
         </TouchableOpacity>
-        <View style={styles.titleContainer}>
-          <View style={styles.chipRow}>
-            <Chip
-              style={[styles.bodyPartChip, {backgroundColor: COLORS.primary}]}
-              textStyle={styles.bodyPartChipText}>
-              {detail?.bodyPart?.toUpperCase() || 'EXERCISE'}
-            </Chip>
-            <Chip
-              style={[
-                styles.targetChip,
-                {
-                  backgroundColor: isDarkMode
-                    ? 'rgba(255,255,255,0.15)'
-                    : 'rgba(0,0,0,0.3)',
-                },
-              ]}
-              textStyle={[
-                styles.targetChipText,
-                {color: isDarkMode ? '#fff' : '#fff'},
-              ]}>
-              {detail?.target?.toUpperCase() || 'TARGET'}
-            </Chip>
-          </View>
-          <Text
-            variant="headlineMedium"
-            style={[
-              styles.exerciseName,
-              {color: isDarkMode ? '#fff' : '#fff'},
-            ]}>
+        <View style={styles.infoContent}>
+          <Text variant="labelMedium" style={styles.categoryLabel}>
+            {detail?.bodyPart?.toUpperCase() || 'EXERCISE'}
+          </Text>
+          <Text variant="headlineMedium" style={styles.exerciseName}>
             {detail?.name
               ?.split(' ')
               .map(
@@ -137,86 +97,71 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
   );
 
   const renderStats = () => (
-    <View style={styles.statsContainer}>
-      <View style={[styles.statCard, {backgroundColor: theme.colors.surface}]}>
+    <View style={styles.statsRow}>
+      <View
+        style={[
+          styles.statBox,
+          {backgroundColor: isDarkMode ? '#1A1A24' : '#F8FAFC'},
+        ]}>
         <View
           style={[
-            styles.statIconBg,
-            {
-              backgroundColor: isDarkMode
-                ? `${COLORS.primary}25`
-                : `${COLORS.primary}15`,
-            },
+            styles.statIconBox,
+            {backgroundColor: COLORS.primary + '20'},
           ]}>
           <MaterialCommunityIcons
             name="target"
-            size={22}
+            size={20}
             color={COLORS.primary}
           />
         </View>
-        <Text
-          variant="labelSmall"
-          style={[styles.statLabel, {color: theme.colors.onSurfaceVariant}]}>
+        <Text variant="labelSmall" style={styles.statLabel}>
           Target
         </Text>
-        <Text
-          variant="titleSmall"
-          style={[styles.statValue, {color: theme.colors.onSurface}]}>
-          {detail?.target || 'N/A'}
+        <Text variant="titleSmall" style={styles.statValue}>
+          {detail?.target || '-'}
         </Text>
       </View>
-      <View style={[styles.statCard, {backgroundColor: theme.colors.surface}]}>
+      <View
+        style={[
+          styles.statBox,
+          {backgroundColor: isDarkMode ? '#1A1A24' : '#F8FAFC'},
+        ]}>
         <View
           style={[
-            styles.statIconBg,
-            {
-              backgroundColor: isDarkMode
-                ? `${COLORS.secondary}25`
-                : `${COLORS.secondary}15`,
-            },
+            styles.statIconBox,
+            {backgroundColor: COLORS.secondary + '20'},
           ]}>
           <MaterialCommunityIcons
             name="dumbbell"
-            size={22}
+            size={20}
             color={COLORS.secondary}
           />
         </View>
-        <Text
-          variant="labelSmall"
-          style={[styles.statLabel, {color: theme.colors.onSurfaceVariant}]}>
+        <Text variant="labelSmall" style={styles.statLabel}>
           Equipment
         </Text>
-        <Text
-          variant="titleSmall"
-          style={[styles.statValue, {color: theme.colors.onSurface}]}>
-          {detail?.equipment || 'N/A'}
+        <Text variant="titleSmall" style={styles.statValue}>
+          {detail?.equipment || '-'}
         </Text>
       </View>
-      <View style={[styles.statCard, {backgroundColor: theme.colors.surface}]}>
+      <View
+        style={[
+          styles.statBox,
+          {backgroundColor: isDarkMode ? '#1A1A24' : '#F8FAFC'},
+        ]}>
         <View
-          style={[
-            styles.statIconBg,
-            {
-              backgroundColor: isDarkMode
-                ? `${COLORS.accent}25`
-                : `${COLORS.accent}15`,
-            },
-          ]}>
+          style={[styles.statIconBox, {backgroundColor: COLORS.accent + '20'}]}>
           <MaterialCommunityIcons
             name="lightning-bolt"
-            size={22}
+            size={20}
             color={COLORS.accent}
           />
         </View>
-        <Text
-          variant="labelSmall"
-          style={[styles.statLabel, {color: theme.colors.onSurfaceVariant}]}>
+        <Text variant="labelSmall" style={styles.statLabel}>
           Secondary
         </Text>
-        <Text
-          variant="titleSmall"
-          style={[styles.statValue, {color: theme.colors.onSurface}]}>
-          {detail?.secondaryMuscles?.[0] || 'None'}
+        <Text variant="titleSmall" style={styles.statValue}>
+          {detail?.secondaryMuscles?.[0] || '-'}
         </Text>
       </View>
     </View>
@@ -286,7 +231,10 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
                 `https://www.youtube.com/watch?v=${item.video?.videoId}`,
               )
             }
-            style={[styles.videoCard, {backgroundColor: theme.colors.surface}]}
+            style={[
+              styles.videoCard,
+              {backgroundColor: isDarkMode ? '#1A1A24' : '#F8FAFC'},
+            ]}
             activeOpacity={0.7}>
             <Image
               source={{uri: item.video?.thumbnails?.[0]?.url}}
@@ -301,14 +249,6 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
                 variant="bodySmall"
                 style={[styles.videoTitle, {color: theme.colors.onSurface}]}>
                 {item.video?.title || 'Video'}
-              </Text>
-              <Text
-                variant="labelSmall"
-                style={[
-                  styles.videoChannel,
-                  {color: theme.colors.onSurfaceVariant},
-                ]}>
-                {item.video?.channelName || 'Channel'}
               </Text>
             </View>
           </TouchableOpacity>
@@ -329,7 +269,7 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
         <Text
           variant="bodyMedium"
           style={[styles.loadingText, {color: theme.colors.onSurfaceVariant}]}>
-          Loading exercise...
+          Loading...
         </Text>
       </View>
     );
@@ -338,49 +278,25 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
   return (
     <ScrollView
       style={[styles.container, {backgroundColor: theme.colors.background}]}
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={styles.scrollContent}>
+      showsVerticalScrollIndicator={false}>
       {renderHeader()}
       <View
         style={[styles.content, {backgroundColor: theme.colors.background}]}>
         {renderStats()}
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <MaterialCommunityIcons
-              name="format-list-numbered"
-              size={20}
-              color={COLORS.primary}
-            />
-            <Text
-              variant="headlineMedium"
-              style={[
-                styles.exerciseName,
-                {color: isDarkMode ? '#fff' : COLORS.textPrimaryLight},
-              ]}>
-              {detail?.name
-                ?.split(' ')
-                .map(
-                  (word: string) =>
-                    word.charAt(0).toUpperCase() + word.slice(1),
-                )
-                .join(' ') || 'Exercise'}
-            </Text>
-          </View>
+          <Text
+            variant="titleMedium"
+            style={[styles.sectionTitle, {color: theme.colors.onBackground}]}>
+            Instructions
+          </Text>
           {renderInstructions()}
         </View>
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <MaterialCommunityIcons
-              name="youtube"
-              size={20}
-              color={COLORS.accent}
-            />
-            <Text
-              variant="titleMedium"
-              style={[styles.sectionTitle, {color: theme.colors.onBackground}]}>
-              Video Tutorials
-            </Text>
-          </View>
+          <Text
+            variant="titleMedium"
+            style={[styles.sectionTitle, {color: theme.colors.onBackground}]}>
+            Videos
+          </Text>
           {renderVideos()}
         </View>
         <View style={styles.bottomSpacing} />
@@ -391,61 +307,39 @@ const ExerciseDetailScreen = ({route, navigation}: any) => {
 
 const styles = StyleSheet.create({
   container: {flex: 1},
-  scrollContent: {flexGrow: 1},
   center: {justifyContent: 'center', alignItems: 'center'},
   loadingText: {marginTop: SPACING.md},
-  imageWrapper: {position: 'relative', width: '100%', height: IMAGE_HEIGHT},
-  headerImage: {width: '100%', height: '100%'},
-  gradientOverlay: {
+  headerBox: {position: 'relative', width: '100%', height: 320},
+  imageContainer: {position: 'absolute', top: 0, left: 0, right: 0, bottom: 0},
+  exerciseImage: {width: '100%', height: '100%'},
+  infoOverlay: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    padding: SPACING.lg,
-    paddingTop: SPACING.xxl + 40,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    padding: SPACING.md,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    paddingTop: 60,
   },
   backButton: {
     position: 'absolute',
-    top: SPACING.xl + (StatusBar.currentHeight || 0) + 8,
+    top: SPACING.md,
     left: SPACING.md,
     padding: SPACING.sm,
+    backgroundColor: 'rgba(0,0,0,0.5)',
     borderRadius: BORDER_RADIUS.full,
-    zIndex: 10,
   },
-  titleContainer: {gap: SPACING.sm},
-  chipRow: {flexDirection: 'row', gap: SPACING.sm},
-  bodyPartChip: {
-    alignSelf: 'flex-start',
-    borderRadius: BORDER_RADIUS.sm,
-    height: 28,
-  },
-  bodyPartChipText: {fontSize: 10, fontWeight: '700', color: '#fff'},
-  targetChip: {
-    alignSelf: 'flex-start',
-    borderRadius: BORDER_RADIUS.sm,
-    height: 28,
-  },
-  targetChipText: {fontSize: 10, fontWeight: '700'},
-  exerciseName: {
-    fontWeight: '800',
-    textShadowColor: 'rgba(0,0,0,0.4)',
-    textShadowOffset: {width: 0, height: 2},
-    textShadowRadius: 4,
-  },
+  infoContent: {},
+  categoryLabel: {color: COLORS.primary, fontWeight: '700', marginBottom: 4},
+  exerciseName: {color: '#fff', fontWeight: '800'},
   content: {
     padding: SPACING.lg,
-    marginTop: -BORDER_RADIUS.xl,
+    marginTop: -SPACING.md,
     borderTopLeftRadius: BORDER_RADIUS.xl,
     borderTopRightRadius: BORDER_RADIUS.xl,
-    minHeight: 400,
   },
-  statsContainer: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginBottom: SPACING.lg,
-  },
-  statCard: {
+  statsRow: {flexDirection: 'row', gap: SPACING.sm, marginBottom: SPACING.lg},
+  statBox: {
     flex: 1,
     padding: SPACING.md,
     borderRadius: BORDER_RADIUS.lg,
@@ -453,34 +347,38 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.05)',
   },
-  statIconBg: {
-    width: 40,
-    height: 40,
+  statIconBox: {
+    width: 36,
+    height: 36,
     borderRadius: BORDER_RADIUS.md,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: SPACING.sm,
   },
-  statLabel: {fontWeight: '600', marginBottom: 2},
-  statValue: {fontWeight: '700', textTransform: 'capitalize'},
-  section: {marginBottom: SPACING.lg},
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginBottom: SPACING.md,
+  statLabel: {
+    color: COLORS.textSecondaryDark,
+    fontWeight: '600',
+    marginBottom: 2,
+    fontSize: 10,
   },
-  sectionTitle: {fontWeight: '700'},
+  statValue: {
+    color: COLORS.textPrimaryDark,
+    fontWeight: '700',
+    textTransform: 'capitalize',
+    fontSize: 12,
+  },
+  section: {marginBottom: SPACING.lg},
+  sectionTitle: {fontWeight: '700', marginBottom: SPACING.md},
   stepRow: {flexDirection: 'row', gap: SPACING.md, marginBottom: SPACING.md},
   stepNumber: {
-    width: 28,
-    height: 28,
+    width: 24,
+    height: 24,
     borderRadius: BORDER_RADIUS.full,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  stepNumberText: {color: '#fff', fontWeight: '700', fontSize: 12},
-  stepText: {flex: 1, lineHeight: 22},
+  stepNumberText: {color: '#fff', fontWeight: '700', fontSize: 11},
+  stepText: {flex: 1, lineHeight: 20},
   emptyState: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -491,28 +389,27 @@ const styles = StyleSheet.create({
   emptyText: {textAlign: 'center'},
   videoScroll: {marginHorizontal: -SPACING.lg, paddingHorizontal: SPACING.lg},
   videoCard: {
-    width: 200,
+    width: 180,
     marginRight: SPACING.md,
     borderRadius: BORDER_RADIUS.lg,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.05)',
   },
-  videoThumbnail: {width: '100%', height: 112, backgroundColor: '#f0f0f0'},
+  videoThumbnail: {width: '100%', height: 100, backgroundColor: '#f0f0f0'},
   playIconContainer: {
     position: 'absolute',
-    top: 40,
-    left: 80,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    top: 38,
+    left: 70,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   videoInfo: {padding: SPACING.sm},
   videoTitle: {fontWeight: '600'},
-  videoChannel: {marginTop: 2},
   bottomSpacing: {height: SPACING.xxl},
 });
 

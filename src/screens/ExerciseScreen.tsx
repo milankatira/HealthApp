@@ -124,7 +124,11 @@ const ExerciseScreen = ({navigation}: any) => {
                   {item.target}
                 </Text>
               </View>
-              <View style={styles.equipmentBadge}>
+              <View
+                style={[
+                  styles.equipmentBadge,
+                  {backgroundColor: COLORS.primary},
+                ]}>
                 <Text style={styles.equipmentText}>{item.equipment}</Text>
               </View>
             </View>
@@ -137,6 +141,43 @@ const ExerciseScreen = ({navigation}: any) => {
   const filteredExercises = exercises.filter(ex =>
     ex.name.toLowerCase().includes(searchQuery.toLowerCase()),
   );
+
+  const renderFilterChip = ({item}: {item: string}) => {
+    const isSelected = selectedBodyPart === (item === 'All' ? null : item);
+    const chipBgColor = isSelected
+      ? COLORS.primary
+      : isDarkMode
+      ? '#1A1A24'
+      : '#F8FAFC';
+    const chipTextColor = isSelected
+      ? '#fff'
+      : isDarkMode
+      ? '#fff'
+      : COLORS.textPrimaryLight;
+    const chipBorderColor = isSelected
+      ? 'transparent'
+      : isDarkMode
+      ? '#2D2D3A'
+      : '#E2E8F0';
+
+    return (
+      <Chip
+        selected={isSelected}
+        onPress={() => handleBodyPartSelect(item === 'All' ? 'all' : item)}
+        style={[
+          styles.filterChip,
+          {
+            backgroundColor: chipBgColor,
+            borderColor: chipBorderColor,
+            borderWidth: isSelected ? 0 : 1,
+          },
+        ]}
+        textStyle={[styles.filterChipText, {color: chipTextColor}]}
+        selectedColor="#fff">
+        {item.charAt(0).toUpperCase() + item.slice(1)}
+      </Chip>
+    );
+  };
 
   return (
     <SafeAreaView
@@ -170,31 +211,7 @@ const ExerciseScreen = ({navigation}: any) => {
           showsHorizontalScrollIndicator={false}
           data={['All', ...bodyPartList]}
           keyExtractor={item => item}
-          renderItem={({item}) => {
-            const isSelected =
-              selectedBodyPart === (item === 'All' ? null : item);
-            return (
-              <Chip
-                selected={isSelected}
-                onPress={() =>
-                  handleBodyPartSelect(item === 'All' ? 'all' : item)
-                }
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: isSelected
-                      ? theme.colors.primary
-                      : theme.colors.surface,
-                  },
-                ]}
-                textStyle={[
-                  styles.filterChipText,
-                  {color: isSelected ? '#fff' : theme.colors.onSurface},
-                ]}>
-                {item.charAt(0).toUpperCase() + item.slice(1)}
-              </Chip>
-            );
-          }}
+          renderItem={renderFilterChip}
           contentContainerStyle={styles.filterScroll}
         />
       </View>
@@ -270,7 +287,7 @@ const styles = StyleSheet.create({
     height: 36,
   },
   filterChipText: {fontSize: 12, fontWeight: '600'},
-  listContent: {padding: SPACING.lg, paddingTop: 0},
+  listContent: {padding: SPACING.lg, paddingTop: 0, paddingBottom: SPACING.xxl},
   cardTouchable: {marginBottom: SPACING.md},
   exerciseCard: {
     borderRadius: BORDER_RADIUS.lg,
@@ -283,10 +300,10 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'linear-gradient(transparent, rgba(0,0,0,0.8))',
     padding: SPACING.md,
     justifyContent: 'flex-end',
     height: '100%',
+    backgroundColor: 'rgba(0,0,0,0.5)',
   },
   cardContent: {},
   exerciseName: {fontWeight: '800', marginBottom: 4},
@@ -300,7 +317,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 8,
   },
   equipmentBadge: {
-    backgroundColor: COLORS.primary,
     paddingHorizontal: SPACING.sm,
     paddingVertical: 4,
     borderRadius: BORDER_RADIUS.sm,
