@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
@@ -22,6 +24,14 @@
         <package android:name="com.google.android.apps.fitness" />
         <intent>
             <action android:name="android.settings.APPLICATION_DETAILS_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
         </intent>
     </queries>
 
@@ -49,33 +59,25 @@
         </intent-filter>
       </activity>
 
-      <!-- Step Counter Foreground Service -->
+      <!-- Step Counter Foreground Service with proper Android 14 type -->
       <service
         android:name=".StepCounterForegroundService"
         android:enabled="true"
         android:exported="false"
         android:stopWithTask="false"
-        android:foregroundServiceType="health|specialUse"
-        tools:targetApi="q">
+        android:foregroundServiceType="health|specialUse">
         <property
             android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
             android:value="step_counter" />
       </service>
 
-      <!-- Legacy Step Counter Service -->
-      <service
-        android:name=".StepCounterService"
-        android:enabled="true"
-        android:exported="false"
-        android:stopWithTask="false" />
-
-      <!-- Boot Receiver for auto-start -->
+      <!-- Boot Receiver - must be exported=true for BOOT_COMPLETED on Android 12+ -->
       <receiver
         android:name=".BootReceiver"
         android:enabled="true"
         android:exported="true"
         android:directBootAware="true">
-        <intent-filter android:priority="1000" android:exported="true">
+        <intent-filter android:priority="1000">
           <action android:name="android.intent.action.BOOT_COMPLETED" />
           <action android:name="android.intent.action.QUICKBOOT_POWERON" />
           <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
@@ -85,10 +87,6 @@
       </receiver>
 
       <!-- WorkManager initializer -->
-      <provider
-        android:name="androidx.startup.InitializationProvider"
-        android:authorities="${applicationId}.androidx-startup"
-        android:exported="false"
-        tools:node="merge" />
+      <!-- Removed - causes MissingClass lint error, RN handles initialization -->
     </application>
 </manifest>

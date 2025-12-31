@@ -17,15 +17,9 @@ export class BackgroundTaskManager {
   }
 
   async initializeBackgroundMode(): Promise<void> {
-    console.log('Initializing background task manager');
-
-    // Save tracking state
     await this.setTrackingEnabled(true);
-
-    // Start heartbeat
     this.startHeartbeat();
 
-    // Request background permissions for Android
     if (Platform.OS === 'android') {
       await this.requestAndroidBackgroundPermissions();
     }
@@ -35,43 +29,31 @@ export class BackgroundTaskManager {
     if (StepCounterModule && StepCounterModule.requestBackgroundPermissions) {
       try {
         await StepCounterModule.requestBackgroundPermissions();
-      } catch (error) {
-        console.error('Failed to request background permissions:', error);
-      }
+      } catch (error) {}
     }
   }
 
   enterBackgroundMode(): void {
-    console.log('Entering background mode');
     this.isBackgroundMode = true;
 
-    // Start native background service
     if (StepCounterModule && StepCounterModule.startBackgroundService) {
       try {
         StepCounterModule.startBackgroundService();
-      } catch (error) {
-        console.error('Failed to start background service:', error);
-      }
+      } catch (error) {}
     }
 
-    // Start periodic sync
     this.startPeriodicSync();
   }
 
   enterForegroundMode(): void {
-    console.log('Entering foreground mode');
     this.isBackgroundMode = false;
 
-    // Stop background service
     if (StepCounterModule && StepCounterModule.stopBackgroundService) {
       try {
         StepCounterModule.stopBackgroundService();
-      } catch (error) {
-        console.error('Failed to stop background service:', error);
-      }
+      } catch (error) {}
     }
 
-    // Stop periodic sync
     this.stopPeriodicSync();
   }
 
@@ -83,19 +65,14 @@ export class BackgroundTaskManager {
     this.heartbeatInterval = setInterval(() => {
       this.lastHeartbeat = Date.now();
       this.performHeartbeat();
-    }, 30000); // Every 30 seconds
+    }, 30000);
   }
 
   private performHeartbeat(): void {
-    // This keeps the app alive in background
     if (this.isBackgroundMode) {
-      console.log('Background heartbeat');
-
-      // Check if service is still running
       if (StepCounterModule && StepCounterModule.isServiceRunning) {
         StepCounterModule.isServiceRunning((running: boolean) => {
           if (!running) {
-            console.log('Service stopped, restarting...');
             this.restartBackgroundService();
           }
         });
@@ -107,21 +84,18 @@ export class BackgroundTaskManager {
     if (StepCounterModule && StepCounterModule.startBackgroundService) {
       try {
         StepCounterModule.startBackgroundService();
-      } catch (error) {
-        console.error('Failed to restart background service:', error);
-      }
+      } catch (error) {}
     }
   }
 
   private startPeriodicSync(): void {
-    // Sync data every 5 minutes in background
     if (this.heartbeatInterval) {
       clearInterval(this.heartbeatInterval);
     }
 
     this.heartbeatInterval = setInterval(() => {
       this.syncBackgroundData();
-    }, 300000); // 5 minutes
+    }, 300000);
   }
 
   private stopPeriodicSync(): void {
@@ -133,19 +107,12 @@ export class BackgroundTaskManager {
 
   private async syncBackgroundData(): Promise<void> {
     try {
-      console.log('Syncing background data');
-
-      // Get current steps from native service
       if (StepCounterModule && StepCounterModule.getCurrentSteps) {
         StepCounterModule.getCurrentSteps((steps: number) => {
-          console.log('Background sync - current steps:', steps);
-          // Save to storage
           this.saveBackgroundSteps(steps);
         });
       }
-    } catch (error) {
-      console.error('Background sync failed:', error);
-    }
+    } catch (error) {}
   }
 
   private async saveBackgroundSteps(steps: number): Promise<void> {
@@ -164,17 +131,13 @@ export class BackgroundTaskManager {
       data.timestamp = Date.now();
 
       await AsyncStorage.setItem(key, JSON.stringify(data));
-    } catch (error) {
-      console.error('Failed to save background steps:', error);
-    }
+    } catch (error) {}
   }
 
   private async setTrackingEnabled(enabled: boolean): Promise<void> {
     try {
       await AsyncStorage.setItem('@tracking_enabled', JSON.stringify(enabled));
-    } catch (error) {
-      console.error('Failed to save tracking state:', error);
-    }
+    } catch (error) {}
   }
 
   async isTrackingEnabled(): Promise<boolean> {
@@ -182,32 +145,24 @@ export class BackgroundTaskManager {
       const enabled = await AsyncStorage.getItem('@tracking_enabled');
       return enabled ? JSON.parse(enabled) : false;
     } catch (error) {
-      console.error('Failed to get tracking state:', error);
       return false;
     }
   }
 
   async stopBackgroundMode(): Promise<void> {
-    console.log('Stopping background mode');
-
     this.isBackgroundMode = false;
 
-    // Stop heartbeat
     if (this.heartbeatInterval) {
       clearInterval(this.heartbeatInterval);
       this.heartbeatInterval = null;
     }
 
-    // Stop background service
     if (StepCounterModule && StepCounterModule.stopBackgroundService) {
       try {
         StepCounterModule.stopBackgroundService();
-      } catch (error) {
-        console.error('Failed to stop background service:', error);
-      }
+      } catch (error) {}
     }
 
-    // Update tracking state
     await this.setTrackingEnabled(false);
   }
 

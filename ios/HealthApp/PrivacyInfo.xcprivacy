@@ -30,8 +30,25 @@
 		</dict>
 	</array>
 	<key>NSPrivacyCollectedDataTypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeHealth</string>
+			<key>NSPrivacyCollectedDataTypePurpose</key>
+			<string>Tracks steps, distance, calories, and activity for fitness monitoring</string>
+			<key>NSPrivacyCollectedDataTypePrimary</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePhysicalActivity</string>
+			<key>NSPrivacyCollectedDataTypePurpose</key>
+			<string>Monitors movement and exercise for health insights</string>
+		</dict>
+	</array>
 	<key>NSPrivacyTracking</key>
 	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
 </dict>
 </plist>
