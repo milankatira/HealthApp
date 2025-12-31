@@ -29,9 +29,12 @@ class StepCounterModule(reactContext: ReactApplicationContext) : ReactContextBas
     private var currentSteps = 0
     private var todaySteps = 0
     private var lastResetDate = ""
-    private var stepDetected = false
-    private var lastAccelTime = 0L
-    private val stepCooldown = 250000000L // nanoseconds
+    private var lastStepTime = 0L
+    private val stepCooldown = 500000000L // nanoseconds (500ms)
+    private var peakDetected = false
+    private var valleyDetected = false
+    private val peakThreshold = 14.0f  // Higher threshold for more accurate detection
+    private val valleyThreshold = 8.0f  // Lower threshold for valley detection
 
     init {
         initializeSensors()
@@ -47,9 +50,52 @@ class StepCounterModule(reactContext: ReactApplicationContext) : ReactContextBas
     @ReactMethod
     fun startStepCounting() {
         Log.d(TAG, "Starting step counting")
-        sensorManager?.registerListener(this, stepCounterSensor, SensorManager.SENSOR_DELAY_UI)
-        if (stepCounterSensor == null) {
-            sensorManager?.registerListener(this, accelerometerSensor, SensorManager.SENSOR_DELAY_UI)
+
+        if (stepCounterSensor != null) {
+            // Use hardware step counter (most accurate)
+            Log.d(TAG, "Using hardware STEP_COUNTER sensor: ${stepCounterSensor?.name}")
+            sensorManager?.registerListener(this, stepCounterSensor, SensorManager.SENSOR_DELAY_NORMAL)
+            sendSensorStatus("success", "Using hardware step counter sensor", "accurate")
+        } else if (accelerometerSensor != null) {
+            // Fallback to accelerometer-based detection
+            Log.d(TAG, "STEP_COUNTER not available, using accelerometer fallback")
+            sensorManager?.registerListener(this, accelerometerSensor, SensorManager.SENSOR_DELAY_NORMAL)
+            sendSensorStatus("success", "Using accelerometer for step detection", "approximate")
+        } else {
+            // No sensors available
+            Log.w(TAG, "No step counting sensors available")
+            sendSensorStatus("warning", "No step sensors found on this device", "unavailable")
+        }
+    }
+
+    @ReactMethod
+    fun checkSensorAvailability(promise: Promise) {
+        val hasStepCounter = stepCounterSensor != null
+        val hasAccelerometer = accelerometerSensor != null
+
+        val params = Arguments.createMap()
+        params.putBoolean("hasStepCounter", hasStepCounter)
+        params.putBoolean("hasAccelerometer", hasAccelerometer)
+        params.putString("sensorType", when {
+            hasStepCounter -> "hardware"
+            hasAccelerometer -> "accelerometer"
+            else -> "none"
+        })
+        promise.resolve(params)
+    }
+
+    private fun sendSensorStatus(status: String, message: String, accuracy: String) {
+        try {
+            val params = Arguments.createMap()
+            params.putString("status", status)  // "success" or "warning"
+            params.putString("message", message)
+            params.putString("accuracy", accuracy)  // "accurate", "approximate", "unavailable"
+
+            reactApplicationContext
+                .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                .emit("sensorStatusUpdate", params)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error sending sensor status: ${e.message}")
         }
     }
 
@@ -99,18 +145,40 @@ class StepCounterModule(reactContext: ReactApplicationContext) : ReactContextBas
         val x = event.values[0]
         val y = event.values[1]
         val z = event.values[2]
-        val magnitude = kotlin.math.sqrt(x * x + y * y + z * z)
 
-        if (magnitude > 11.0f) {
-            val currentTime = System.nanoTime()
-            if (currentTime - lastAccelTime > stepCooldown && !stepDetected) {
-                stepDetected = true
+        // Calculate acceleration magnitude (excluding gravity)
+        val magnitude = kotlin.math.sqrt(x * x + y * y + z * z)
+        val currentTime = System.nanoTime()
+
+        // Step detection algorithm: Peak + Valley detection
+        // A step has a peak in acceleration followed by a valley
+
+        // Detect peak (high acceleration)
+        if (magnitude > peakThreshold && !peakDetected && !valleyDetected) {
+            peakDetected = true
+        }
+
+        // Detect valley (low acceleration after peak) - this indicates a complete step
+        if (peakDetected && magnitude < valleyThreshold && !valleyDetected) {
+            valleyDetected = true
+        }
+
+        // Complete step detected when we have peak then valley with proper timing
+        if (peakDetected && valleyDetected) {
+            if (currentTime - lastStepTime > stepCooldown) {
                 todaySteps++
-                lastAccelTime = currentTime
+                lastStepTime = currentTime
+                Log.d(TAG, "Step detected via accelerometer. Total: $todaySteps")
                 updateStepCount()
             }
-        } else if (magnitude < 10.0f) {
-            stepDetected = false
+            peakDetected = false
+            valleyDetected = false
+        }
+
+        // Reset if too much time passed without completing step pattern
+        if (currentTime - lastStepTime > stepCooldown * 2) {
+            peakDetected = false
+            valleyDetected = false
         }
     }
 

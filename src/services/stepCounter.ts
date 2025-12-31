@@ -25,8 +25,12 @@ class StepCounterService {
   private isTracking = false;
   private currentSteps = 0;
   private stepCountListener: ((data: DailyStepData) => void) | null = null;
+  private sensorStatusListener:
+    | ((status: string, message: string, accuracy: string) => void)
+    | null = null;
   private lastResetDate = '';
   private trackingInterval: NodeJS.Timeout | null = null;
+  private sensorInitialized = false;
 
   async requestPermissions(): Promise<boolean> {
     if (Platform.OS === 'android') {
@@ -63,11 +67,72 @@ class StepCounterService {
       return;
     }
 
+    // Listen for sensor status updates
+    DeviceEventEmitter.addListener('sensorStatusUpdate', (event: any) => {
+      const {status, message, accuracy} = event;
+      console.log('Sensor status:', status, message, accuracy);
+
+      if (status === 'success') {
+        if (accuracy === 'accurate') {
+          Alert.alert(
+            '✓ Step Counter Active',
+            'Using hardware step counter sensor for accurate tracking.',
+          );
+        } else {
+          Alert.alert(
+            '⚠ Step Counter Active',
+            'Using accelerometer for step detection. Tracking may be less accurate.',
+          );
+        }
+      } else if (status === 'warning') {
+        Alert.alert(
+          '⚠️ Sensors Unavailable',
+          'No step sensors found on this device. Step tracking cannot be enabled. Please try on a different device with step counting support.',
+          [{text: 'OK'}],
+        );
+      }
+    });
+
     // Load today's data
     await this.loadTodayData();
 
-    // Start tracking
-    this.startTracking();
+    // Check sensor availability and start tracking
+    if (
+      Platform.OS === 'android' &&
+      StepCounterModule &&
+      StepCounterModule.checkSensorAvailability
+    ) {
+      try {
+        const sensorInfo = await StepCounterModule.checkSensorAvailability();
+        if (sensorInfo.sensorType === 'none') {
+          Alert.alert(
+            '⚠️ Step Sensors Not Supported',
+            'Your device does not have step counting sensors. This feature requires a device with step counter or accelerometer support.\n\nTry testing on a different device or emulator.',
+            [{text: 'OK'}],
+          );
+          return;
+        } else if (sensorInfo.hasStepCounter) {
+          this.startTracking();
+        } else if (sensorInfo.hasAccelerometer) {
+          Alert.alert(
+            '⚠️ Limited Sensor Support',
+            'Your device does not have a hardware step counter. Using accelerometer for approximate step detection. Steps may not be 100% accurate.',
+          );
+          this.startTracking();
+        }
+      } catch (error) {
+        console.error('Error checking sensor availability:', error);
+        this.startTracking();
+      }
+    } else {
+      this.startTracking();
+    }
+  }
+
+  setSensorStatusListener(
+    listener: (status: string, message: string, accuracy: string) => void,
+  ): void {
+    this.sensorStatusListener = listener;
   }
 
   private async loadTodayData(): Promise<void> {
