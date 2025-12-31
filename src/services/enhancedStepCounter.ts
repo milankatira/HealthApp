@@ -6,11 +6,9 @@ import {
   DeviceEventEmitter,
   AppState,
   AppStateStatus,
-  Permission,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {getUserProfile} from '../utils/storage';
-import notificationService from './notificationService';
 import backgroundTaskManager from './backgroundTaskManager';
 
 let accelerometer: any = null;
@@ -22,21 +20,19 @@ try {
   accelerometer = sensors.accelerometer;
   setUpdateIntervalForType = sensors.setUpdateIntervalForType;
   SensorTypes = sensors.SensorTypes;
-} catch (e) {
-  console.log('react-native-sensors not available, using fallback');
-}
+} catch (e) {}
 
 const {StepCounterModule} = NativeModules as any;
 
 export interface DailyStepData {
-  date: string; // YYYY-MM-DD format
+  date: string;
   steps: number;
-  distance: number; // in meters
+  distance: number;
   calories: number;
-  activeMinutes: number; // WHO Guideline Tracking
+  activeMinutes: number;
   timestamp: number;
-  cadence: number; // steps per minute
-  avgPace: number; // minutes per km
+  cadence: number;
+  avgPace: number;
 }
 
 class EnhancedStepCounterService {
@@ -47,45 +43,97 @@ class EnhancedStepCounterService {
   private trackingInterval: NodeJS.Timeout | null = null;
   private accelerometerSubscription: any = null;
   private appStateSubscription: any = null;
+  private lastMilestoneNotified = 0;
 
-  // Enhanced step detection variables
   private accelData = {x: 0, y: 0, z: 0};
-  private lastPeakTime = 0;
   private stepBuffer: number[] = [];
-  private peakThreshold = 9.8; // gravity threshold
-  private stepCooldown = 250; // milliseconds between steps
+  private peakThreshold = 9.8;
+  private stepCooldown = 250;
   private lastStepTimestamp = 0;
   private stepTimestamps: number[] = [];
 
-  // Background tracking
   private isBackgroundMode = false;
+  private syncInterval: NodeJS.Timeout | null = null;
+  private foregroundPollInterval: NodeJS.Timeout | null = null;
 
   async requestPermissions(): Promise<boolean> {
     if (Platform.OS === 'android') {
-      const permissions: string[] = [];
-
-      const activityRecognition =
-        PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION;
-      if (activityRecognition) {
-        permissions.push(activityRecognition);
-      }
-
-      if (permissions.length === 0) {
-        return true;
-      }
-
       try {
-        const results: string[] = [];
-        for (const permission of permissions) {
-          const result = await PermissionsAndroid.request(permission as any);
-          results.push(result);
+        console.log(
+          '[EnhancedStepCounter] Requesting both permissions together...',
+        );
+
+        // Check if permissions are already granted
+        const activityCheck = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION as any,
+        );
+
+        let notificationCheck = true;
+        if (parseInt(Platform.Version.toString()) >= 33) {
+          notificationCheck = await PermissionsAndroid.check(
+            PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS as any,
+          );
         }
 
-        return results.every(
-          result => result === PermissionsAndroid.RESULTS.GRANTED,
+        // If both are already granted, return true immediately
+        if (activityCheck && notificationCheck) {
+          console.log('[EnhancedStepCounter] All permissions already granted');
+          return true;
+        }
+
+        const permissions: string[] = [
+          PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION,
+        ];
+
+        // Add notification permission for Android 13+ (API 33+)
+        if (parseInt(Platform.Version.toString()) >= 33) {
+          permissions.push(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+        }
+
+        // Request all permissions at once (like modern apps)
+        const results = await PermissionsAndroid.requestMultiple(
+          permissions as any,
         );
+
+        console.log('[EnhancedStepCounter] Permission results:', results);
+
+        const activityResult =
+          results[PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION];
+        const activityGranted =
+          activityResult === PermissionsAndroid.RESULTS.GRANTED ||
+          activityCheck; // Also check if it was already granted
+
+        if (!activityGranted) {
+          console.log(
+            '[EnhancedStepCounter] Physical Activity permission denied',
+          );
+          return false;
+        }
+
+        // Check notification permission (optional, don't fail if denied)
+        if (parseInt(Platform.Version.toString()) >= 33) {
+          const notificationResult =
+            results[PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS];
+          if (
+            notificationResult !== PermissionsAndroid.RESULTS.GRANTED &&
+            !notificationCheck
+          ) {
+            console.log(
+              '[EnhancedStepCounter] Notifications permission denied (optional)',
+            );
+          } else {
+            console.log(
+              '[EnhancedStepCounter] Notifications permission granted',
+            );
+          }
+        }
+
+        console.log(
+          '[EnhancedStepCounter] All permissions requested - step tracking ready',
+        );
+        return true;
       } catch (err) {
-        console.error('Permission request error:', err);
+        console.error('[EnhancedStepCounter] Permission request error:', err);
         return false;
       }
     }
@@ -93,26 +141,72 @@ class EnhancedStepCounterService {
   }
 
   async initialize(): Promise<void> {
-    const hasPermission = await this.requestPermissions();
-    if (!hasPermission) {
-      Alert.alert(
-        'Permission Required',
-        'Please grant all required permissions to track steps in background.',
-      );
+    if (this.isTracking) {
+      console.log('[EnhancedStepCounter] Already initialized, skipping...');
       return;
     }
 
-    // Load today's data
-    await this.loadTodayData();
+    try {
+      console.log(
+        '[EnhancedStepCounter] Starting step counter initialization...',
+      );
 
-    // Setup background job
-    await this.setupBackgroundJob();
+      // PERMISSIONS ARE ALREADY REQUESTED FROM HOMESCREEN - SKIP REQUESTING AGAIN
+      console.log('[EnhancedStepCounter] Loading today data...');
+      await this.loadTodayData();
 
-    // Setup app state listener
-    this.setupAppStateListener();
+      console.log('[EnhancedStepCounter] Setting up background job...');
+      await this.setupBackgroundJob();
 
-    // Start tracking
-    this.startTracking();
+      console.log('[EnhancedStepCounter] Setting up app state listener...');
+      this.setupAppStateListener();
+
+      console.log('[EnhancedStepCounter] Adding native event listener...');
+      DeviceEventEmitter.addListener(
+        'stepCountUpdate',
+        this.handleNativeStepUpdate.bind(this),
+      );
+
+      console.log('[EnhancedStepCounter] Starting tracking...');
+      this.startTracking();
+
+      console.log(
+        '[EnhancedStepCounter] Checking StepCounterModule availability...',
+      );
+      if (StepCounterModule) {
+        console.log(
+          '[EnhancedStepCounter] StepCounterModule available:',
+          !!StepCounterModule.startStepCounting,
+        );
+        if (StepCounterModule.refreshNotification) {
+          setTimeout(() => {
+            console.log('[EnhancedStepCounter] Refreshing notification...');
+            StepCounterModule.refreshNotification();
+          }, 2000);
+        }
+      } else {
+        console.error('[EnhancedStepCounter] StepCounterModule is null!');
+      }
+
+      // Refresh from native immediately after starting
+      setTimeout(() => {
+        console.log(
+          '[EnhancedStepCounter] Refreshing from native after start...',
+        );
+        this.refreshFromNative();
+      }, 1000);
+
+      // Start foreground polling if app is already in foreground
+      if (!this.isBackgroundMode) {
+        this.startForegroundPolling();
+      }
+
+      console.log(
+        '[EnhancedStepCounter] Initialization completed successfully!',
+      );
+    } catch (error) {
+      console.error('[EnhancedStepCounter] Initialization failed:', error);
+    }
   }
 
   private async loadTodayData(): Promise<void> {
@@ -124,13 +218,13 @@ class EnhancedStepCounterService {
         const data: DailyStepData = JSON.parse(storedData);
         this.currentSteps = data.steps;
         this.lastResetDate = data.date;
-        console.log("Loaded today's data:", data);
+        this.lastMilestoneNotified = data.steps - (data.steps % 1000);
       } else {
         this.currentSteps = 0;
         this.lastResetDate = today;
+        this.lastMilestoneNotified = 0;
       }
     } catch (error) {
-      console.error("Error loading today's data:", error);
       this.currentSteps = 0;
     }
   }
@@ -147,8 +241,6 @@ class EnhancedStepCounterService {
   }
 
   private handleAppStateChange(nextAppState: AppStateStatus): void {
-    console.log('App state changed to:', nextAppState);
-
     if (nextAppState === 'background') {
       this.enterBackgroundMode();
     } else if (nextAppState === 'active') {
@@ -157,21 +249,20 @@ class EnhancedStepCounterService {
   }
 
   private enterBackgroundMode(): void {
-    console.log('Entering background mode');
     this.isBackgroundMode = true;
 
-    // Stop accelerometer to save battery
     if (this.accelerometerSubscription) {
       this.accelerometerSubscription.unsubscribe();
       this.accelerometerSubscription = null;
     }
 
-    // Use background task manager
+    // Stop foreground polling when app goes to background
+    this.stopForegroundPolling();
+
     backgroundTaskManager.enterBackgroundMode();
   }
 
   private enterForegroundMode(): void {
-    console.log('Entering foreground mode');
     this.isBackgroundMode = false;
 
     if (
@@ -183,63 +274,58 @@ class EnhancedStepCounterService {
     }
 
     backgroundTaskManager.enterForegroundMode();
-  }
 
-  private performBackgroundStepCheck(): void {
-    // This runs in background - check native step counter
-    if (StepCounterModule && StepCounterModule.getCurrentSteps) {
-      try {
-        StepCounterModule.getCurrentSteps((steps: number) => {
-          if (steps > this.currentSteps) {
-            this.updateSteps(steps);
-          }
-        });
-      } catch (error) {
-        console.log('Background step check failed:', error);
-      }
-    }
+    // Refresh immediately when entering foreground
+    this.refreshFromNative();
+
+    // Start periodic polling for real-time updates when app is open
+    this.startForegroundPolling();
   }
 
   startTracking(): void {
-    if (this.isTracking) {
-      console.log('Step tracking already active');
-      return;
-    }
+    console.log('[EnhancedStepCounter] startTracking called');
 
-    this.isTracking = true;
-    console.log('Starting enhanced step tracking...');
-
-    // Check if it's a new day
     const today = new Date().toISOString().split('T')[0];
     if (this.lastResetDate !== today) {
       this.currentSteps = 0;
       this.lastResetDate = today;
+      this.lastMilestoneNotified = 0;
+      console.log('[EnhancedStepCounter] Reset for new day:', today);
     }
 
-    // Try native step counter first
+    console.log(
+      '[EnhancedStepCounter] StepCounterModule available:',
+      !!StepCounterModule,
+    );
+    console.log(
+      '[EnhancedStepCounter] StepCounterModule.startStepCounting available:',
+      !!(StepCounterModule && StepCounterModule.startStepCounting),
+    );
+
     if (StepCounterModule && StepCounterModule.startStepCounting) {
       try {
-        DeviceEventEmitter.addListener(
-          'stepCountUpdate',
-          this.handleNativeStepUpdate.bind(this),
+        console.log(
+          '[EnhancedStepCounter] Calling StepCounterModule.startStepCounting()',
         );
         StepCounterModule.startStepCounting();
-        console.log('Using native step counter');
+        this.isTracking = true;
+        console.log(
+          '[EnhancedStepCounter] Native service started successfully',
+        );
         return;
       } catch (error) {
-        console.log('Native step counter not available');
+        console.error(
+          '[EnhancedStepCounter] Failed to start native service:',
+          error,
+        );
       }
+    } else {
+      console.warn(
+        '[EnhancedStepCounter] Using fallback tracking (no native module)',
+      );
     }
 
-    // Skip sensor fusion on platforms without native sensor support
-    if (!accelerometer || !setUpdateIntervalForType) {
-      console.log('Sensors not available, using step simulation');
-      this.startStepSimulation();
-      return;
-    }
-
-    // Fallback to sensor fusion
-    this.startAccelerometerTracking();
+    this.isTracking = true;
   }
 
   private startAccelerometerTracking(): void {
@@ -253,27 +339,7 @@ class EnhancedStepCounterService {
       this.accelerometerSubscription = accelerometer.subscribe(
         this.handleAccelerometerData.bind(this),
       );
-
-      console.log('Started accelerometer-based step detection');
-    } catch (error) {
-      console.log('Accelerometer sensors not available, using step simulation');
-      this.startStepSimulation();
-    }
-  }
-
-  private startStepSimulation(): void {
-    console.log('Starting step simulation for demo purposes');
-
-    if (this.trackingInterval) {
-      clearInterval(this.trackingInterval);
-    }
-
-    this.trackingInterval = setInterval(() => {
-      const increment = Math.floor(Math.random() * 6);
-      if (increment > 0) {
-        this.updateSteps(this.currentSteps + increment);
-      }
-    }, 5000);
+    } catch (error) {}
   }
 
   private handleAccelerometerData({
@@ -286,68 +352,65 @@ class EnhancedStepCounterService {
     z: number;
   }): void {
     this.accelData = {x, y, z};
-
-    // Calculate magnitude
     const magnitude = Math.sqrt(x * x + y * y + z * z);
-
-    // Detect step using peak detection algorithm
     this.detectStepFromAccelerometer(magnitude);
   }
 
   private detectStepFromAccelerometer(magnitude: number): void {
     const currentTime = Date.now();
 
-    // Add to step buffer for smoothing
     this.stepBuffer.push(magnitude);
     if (this.stepBuffer.length > 5) {
       this.stepBuffer.shift();
     }
 
-    // Calculate average magnitude
     const avgMagnitude =
       this.stepBuffer.reduce((a, b) => a + b, 0) / this.stepBuffer.length;
 
-    // Peak detection with adaptive threshold
     const adaptiveThreshold = this.peakThreshold + (avgMagnitude - 9.8) * 0.5;
 
     if (
       magnitude > adaptiveThreshold &&
       currentTime - this.lastStepTimestamp > this.stepCooldown
     ) {
-      // Step detected
       this.lastStepTimestamp = currentTime;
       this.stepTimestamps.push(currentTime);
 
-      // Keep only recent timestamps for cadence calculation
       const oneMinuteAgo = currentTime - 60000;
       this.stepTimestamps = this.stepTimestamps.filter(t => t > oneMinuteAgo);
 
-      // Update step count
       this.updateSteps(this.currentSteps + 1);
-
-      console.log(
-        `Step detected! Total: ${
-          this.currentSteps
-        }, Cadence: ${this.getCurrentCadence()}`,
-      );
     }
   }
 
   private handleNativeStepUpdate(event: any): void {
-    this.updateSteps(event.steps);
+    if (event && event.steps !== undefined) {
+      console.log(
+        '[EnhancedStepCounter] Received native step update:',
+        event.steps,
+      );
+      this.updateSteps(event.steps);
+    }
   }
 
   private updateSteps(stepCount: number): void {
-    if (stepCount > this.currentSteps) {
+    console.log(
+      '[EnhancedStepCounter] updateSteps called with:',
+      stepCount,
+      'current:',
+      this.currentSteps,
+    );
+
+    // Always update if stepCount is greater, or if currentSteps is 0 (initial load)
+    if (stepCount >= this.currentSteps || this.currentSteps === 0) {
+      const previousSteps = this.currentSteps;
       this.currentSteps = stepCount;
 
-      // Calculate enhanced metrics
       const distance = this.calculateDistance(this.currentSteps);
       const cadence = this.getCurrentCadence();
       const activeMinutes = this.calculateActiveMinutes();
       const avgPace = this.calculateAveragePace();
 
-      // Save data
       this.calculateCalories(this.currentSteps).then(calories => {
         this.saveStepData({
           steps: this.currentSteps,
@@ -360,51 +423,68 @@ class EnhancedStepCounterService {
         });
       });
 
-      // Trigger milestone notifications
-      notificationService.triggerMilestoneNotification(this.currentSteps);
+      this.checkMilestone(previousSteps, stepCount);
+    } else {
+      console.log(
+        '[EnhancedStepCounter] Skipping update - stepCount',
+        stepCount,
+        'is less than current',
+        this.currentSteps,
+      );
+    }
+  }
+
+  private checkMilestone(previousSteps: number, currentSteps: number): void {
+    const milestoneStep = 1000;
+    const previousMilestone = Math.floor(previousSteps / milestoneStep);
+    const currentMilestone = Math.floor(currentSteps / milestoneStep);
+
+    if (currentMilestone > previousMilestone && currentMilestone > 0) {
+      this.lastMilestoneNotified = currentMilestone * milestoneStep;
+
+      if (StepCounterModule && StepCounterModule.onMilestoneReached) {
+        try {
+          StepCounterModule.onMilestoneReached(this.lastMilestoneNotified);
+        } catch (error) {}
+      }
     }
   }
 
   private calculateDistance(steps: number): number {
-    // Use user profile for stride length if available
-    // Default to 0.78m (average stride length)
     return steps * 0.78;
   }
 
   private async calculateCalories(steps: number): Promise<number> {
     try {
       const profile = await getUserProfile();
-      const weight = profile.weight || 70; // kg
+      const weight = profile.weight || 70;
       const caloriesPerStepPerKg = 0.00057;
       return steps * weight * caloriesPerStepPerKg;
     } catch (error) {
-      return steps * 0.04; // fallback
+      return steps * 0.04;
     }
   }
 
   private getCurrentCadence(): number {
     const recentSteps = this.stepTimestamps.length;
-    return recentSteps; // steps per minute (since we keep 1 minute of data)
+    return recentSteps;
   }
 
   private calculateActiveMinutes(): number {
-    // WHO guideline: >100 steps/min is moderate activity
     const activeSteps = this.stepTimestamps.filter((_, index) => {
       if (index === 0) return false;
       const interval =
         this.stepTimestamps[index] - this.stepTimestamps[index - 1];
-      return interval < 600; // Less than 600ms between steps = >100 steps/min
+      return interval < 600;
     }).length;
 
-    return activeSteps > 0 ? 1 : 0; // Simplified - return 1 minute if any active steps detected
+    return activeSteps > 0 ? 1 : 0;
   }
 
   private calculateAveragePace(): number {
-    // Calculate pace in minutes per km
     const distanceKm = this.calculateDistance(this.currentSteps) / 1000;
     if (distanceKm === 0) return 0;
 
-    // Estimate time based on cadence and steps
     const cadence = this.getCurrentCadence();
     if (cadence === 0) return 0;
 
@@ -436,48 +516,43 @@ class EnhancedStepCounterService {
 
       await AsyncStorage.setItem(`@steps_${today}`, JSON.stringify(dailyData));
 
-      // Notify listeners
       if (this.stepCountListener) {
         this.stepCountListener(dailyData);
       }
-    } catch (error) {
-      console.error('Error saving step data:', error);
-    }
+    } catch (error) {}
   }
 
   stopTracking(): void {
     if (!this.isTracking) return;
 
-    console.log('Stopping enhanced step tracking');
+    if (this.syncInterval) {
+      clearInterval(this.syncInterval);
+      this.syncInterval = null;
+    }
 
-    // Stop accelerometer
+    this.stopForegroundPolling();
+
+    DeviceEventEmitter.removeAllListeners('stepCountUpdate');
+
     if (this.accelerometerSubscription) {
       this.accelerometerSubscription.unsubscribe();
       this.accelerometerSubscription = null;
     }
 
-    // Stop native step counter
     if (StepCounterModule && StepCounterModule.stopStepCounting) {
       try {
         StepCounterModule.stopStepCounting();
-      } catch (error) {
-        console.log('Error stopping native step counter:', error);
-      }
+      } catch (error) {}
     }
 
-    // Stop background service
     if (StepCounterModule && StepCounterModule.stopBackgroundService) {
       try {
         StepCounterModule.stopBackgroundService();
-      } catch (error) {
-        console.log('Error stopping background service:', error);
-      }
+      } catch (error) {}
     }
 
-    // Clear background task manager
     backgroundTaskManager.stopBackgroundMode();
 
-    // Clear app state listener
     if (this.appStateSubscription) {
       this.appStateSubscription.remove();
       this.appStateSubscription = null;
@@ -486,7 +561,6 @@ class EnhancedStepCounterService {
     this.isTracking = false;
   }
 
-  // Public API methods
   getCurrentSteps(): number {
     return this.currentSteps;
   }
@@ -503,7 +577,7 @@ class EnhancedStepCounterService {
     const today = new Date().toISOString().split('T')[0];
     const todayData = await this.getDailySteps(today);
 
-    const steps = todayData?.steps || 0;
+    const steps = todayData?.steps || this.currentSteps || 0;
     const distance = ((steps * 0.78) / 1000).toFixed(2);
     const calories = todayData?.calories || 0;
     const activeMinutes = todayData?.activeMinutes || 0;
@@ -523,12 +597,65 @@ class EnhancedStepCounterService {
     };
   }
 
+  async refreshFromNative(): Promise<void> {
+    if (StepCounterModule && StepCounterModule.getCurrentSteps) {
+      try {
+        const steps = await StepCounterModule.getCurrentSteps();
+        console.log(
+          '[EnhancedStepCounter] Polling steps from native:',
+          steps,
+          'current:',
+          this.currentSteps,
+        );
+        // Update if steps are greater OR if currentSteps is 0 (initial load)
+        if (steps >= this.currentSteps || this.currentSteps === 0) {
+          console.log(
+            '[EnhancedStepCounter] Polling found new/updated steps:',
+            steps,
+            'current:',
+            this.currentSteps,
+          );
+          this.updateSteps(steps);
+        }
+      } catch (error) {
+        console.error('[EnhancedStepCounter] Error polling steps:', error);
+      }
+    }
+
+    if (StepCounterModule && StepCounterModule.refreshNotification) {
+      try {
+        StepCounterModule.refreshNotification();
+      } catch (error) {}
+    }
+  }
+
+  private startForegroundPolling(): void {
+    // Stop any existing polling
+    this.stopForegroundPolling();
+
+    // Poll every 2 seconds when app is in foreground for real-time updates
+    this.foregroundPollInterval = setInterval(() => {
+      if (!this.isBackgroundMode && this.isTracking) {
+        this.refreshFromNative();
+      }
+    }, 2000);
+
+    console.log('[EnhancedStepCounter] Started foreground polling');
+  }
+
+  private stopForegroundPolling(): void {
+    if (this.foregroundPollInterval) {
+      clearInterval(this.foregroundPollInterval);
+      this.foregroundPollInterval = null;
+      console.log('[EnhancedStepCounter] Stopped foreground polling');
+    }
+  }
+
   async getDailySteps(date: string): Promise<DailyStepData | null> {
     try {
       const data = await AsyncStorage.getItem(`@steps_${date}`);
       return data ? JSON.parse(data) : null;
     } catch (error) {
-      console.error('Error getting daily steps:', error);
       return null;
     }
   }
@@ -543,6 +670,34 @@ class EnhancedStepCounterService {
 
   isTrackingActive(): boolean {
     return this.isTracking;
+  }
+
+  async checkServiceStatus(): Promise<{
+    isRunning: boolean;
+    hasModule: boolean;
+    currentSteps: number;
+  }> {
+    const hasModule = !!(
+      StepCounterModule && StepCounterModule.isServiceRunning
+    );
+    let isRunning = false;
+
+    if (hasModule) {
+      try {
+        isRunning = await StepCounterModule.isServiceRunning();
+      } catch (error) {
+        console.error(
+          '[EnhancedStepCounter] Error checking service status:',
+          error,
+        );
+      }
+    }
+
+    return {
+      isRunning,
+      hasModule,
+      currentSteps: this.currentSteps,
+    };
   }
 }
 

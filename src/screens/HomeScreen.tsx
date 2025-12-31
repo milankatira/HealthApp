@@ -8,25 +8,19 @@ import {
   StatusBar,
   TouchableOpacity,
   Dimensions,
+  AppState,
+  AppStateStatus,
 } from 'react-native';
-import {Text, useTheme, Surface, IconButton} from 'react-native-paper';
-import Animated, {
-  FadeInDown,
-  FadeInRight,
-  SlideInRight,
-  BounceIn,
-} from 'react-native-reanimated';
+import {Text, useTheme, Surface} from 'react-native-paper';
+import Animated, {FadeInDown} from 'react-native-reanimated';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
 import ProgressRing from '../components/ProgressRing';
 import WeeklyProgressChart from '../components/WeeklyProgressChart';
 import {getUserGoals, getUserProfile} from '../utils/storage';
 import {useAppTheme} from '../context/ThemeContext';
-import {COLORS, SPACING, BORDER_RADIUS, SHADOWS} from '../theme';
+import {COLORS, SPACING, BORDER_RADIUS} from '../theme';
 import enhancedStepCounter from '../services/enhancedStepCounter';
-import notificationService from '../services/notificationService';
-
-const {width} = Dimensions.get('window');
 
 const HomeScreen = () => {
   const theme = useTheme();
@@ -38,50 +32,110 @@ const HomeScreen = () => {
   const [activeMinutes, setActiveMinutes] = useState(0);
   const [goals, setGoals] = useState({steps: 10000, calories: 500});
   const [refreshing, setRefreshing] = useState(false);
-
-  useEffect(() => {
-    const loadData = async () => {
-      const p = await getUserProfile();
-      const g = await getUserGoals();
-      setProfile({
-        name: p.name,
-        age: p.age.toString(),
-        weight: p.weight.toString(),
-      });
-      setGoals({steps: g.steps, calories: g.calories});
-
-      await enhancedStepCounter.initialize();
-      await notificationService.scheduleDailyProgress();
-
-      enhancedStepCounter.onStepCountUpdate((data: any) => {
-        setDailySteps(data.steps);
-        setDailyDistance(data.distance);
-        setDailyCalories(data.calories);
-        setActiveMinutes(data.activeMinutes);
-      });
-    };
-
-    loadData();
-
-    return () => {
-      enhancedStepCounter.removeStepCountListener();
-    };
-  }, []);
+  const [debugInfo, setDebugInfo] = useState({
+    isTracking: false,
+    sensorAvailable: false,
+    lastUpdate: Date.now(),
+    serviceStatus: {isRunning: false, hasModule: false, currentSteps: 0},
+  });
 
   const fetchData = useCallback(async () => {
-    const userGoals = await getUserGoals();
-    setGoals(userGoals);
+    try {
+      const userGoals = await getUserGoals();
+      setGoals(userGoals);
 
-    const todayStats = await enhancedStepCounter.getTodayStats();
-
-    setDailySteps(todayStats.steps);
-    setDailyDistance(parseFloat(todayStats.distance) * 1000);
-    setDailyCalories(todayStats.calories);
-    setActiveMinutes(todayStats.activeMinutes);
+      const stats = await enhancedStepCounter.getTodayStats();
+      setDailySteps(stats.steps);
+      setDailyDistance(parseFloat(stats.distance) * 1000);
+      setDailyCalories(stats.calories);
+      setActiveMinutes(stats.activeMinutes);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+    }
   }, []);
 
   useEffect(() => {
-    fetchData();
+    let isMounted = true;
+    let hasInitialized = false;
+
+    const initialize = async () => {
+      if (hasInitialized) {
+        console.log('[HomeScreen] Already initialized, skipping...');
+        return;
+      }
+
+      try {
+        console.log('[HomeScreen] Starting app initialization...');
+
+        // REQUEST PERMISSIONS IMMEDIATELY ON APP LOAD - BEFORE ANYTHING ELSE
+        console.log('[HomeScreen] Requesting permissions immediately...');
+        const hasPermission = await enhancedStepCounter.requestPermissions();
+        console.log('[HomeScreen] Initial permission result:', hasPermission);
+
+        if (!hasPermission) {
+          console.log('[HomeScreen] Permissions denied on initial load');
+          // Don't proceed with initialization if permissions denied
+          return;
+        }
+
+        // Load profile and goals after permissions granted
+        const p = await getUserProfile();
+        const g = await getUserGoals();
+
+        if (isMounted) {
+          setProfile({
+            name: p.name,
+            age: p.age.toString(),
+            weight: p.weight.toString(),
+          });
+          setGoals({steps: g.steps, calories: g.calories});
+        }
+
+        // Now initialize step counter (permissions already granted)
+        await enhancedStepCounter.initialize();
+        hasInitialized = true;
+
+        if (isMounted) {
+          // Set up real-time step update listener
+          enhancedStepCounter.onStepCountUpdate((data: any) => {
+            console.log('[HomeScreen] Received step update:', data);
+            if (isMounted) {
+              setDailySteps(data.steps || 0);
+              // Distance is in meters from calculateDistance (steps * 0.78)
+              // dailyDistance state expects meters (getTodayStats converts km string: parseFloat(stats.distance) * 1000)
+              // data.distance is already in meters, so use it directly
+              setDailyDistance(data.distance || 0);
+              setDailyCalories(data.calories || 0);
+              setActiveMinutes(data.activeMinutes || 0);
+            }
+          });
+
+          await fetchData();
+        }
+
+        console.log('[HomeScreen] App initialization completed!');
+      } catch (error) {
+        console.error('[HomeScreen] Initialization error:', error);
+      }
+    };
+
+    // CALL INITIALIZE IMMEDIATELY WHEN COMPONENT MOUNTS
+    initialize();
+
+    const appStateSubscription = AppState.addEventListener(
+      'change',
+      async (state: AppStateStatus) => {
+        if (state === 'active' && hasInitialized) {
+          await fetchData();
+        }
+      },
+    );
+
+    return () => {
+      isMounted = false;
+      enhancedStepCounter.removeStepCountListener();
+      appStateSubscription.remove();
+    };
   }, [fetchData]);
 
   const onRefresh = useCallback(async () => {
@@ -97,6 +151,15 @@ const HomeScreen = () => {
     return 'Good Evening';
   };
 
+  const getMotivationMessage = () => {
+    const progress = dailySteps / goals.steps;
+    if (progress >= 1) return 'Amazing! You crushed your goal!';
+    if (progress >= 0.75) return 'Almost there! Keep pushing!';
+    if (progress >= 0.5) return "Halfway done! You're doing great!";
+    if (progress >= 0.25) return 'Great start! Keep the momentum!';
+    return "Let's get moving! Every step counts!";
+  };
+
   const stepProgress = Math.min(dailySteps / goals.steps, 1);
   const calorieProgress = Math.min(dailyCalories / goals.calories, 1);
 
@@ -107,7 +170,6 @@ const HomeScreen = () => {
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
         backgroundColor={theme.colors.background}
       />
-
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -131,7 +193,7 @@ const HomeScreen = () => {
             <Text
               variant="bodyMedium"
               style={[styles.subtitle, {color: theme.colors.onSurfaceVariant}]}>
-              Ready to reach your goals today?
+              {getMotivationMessage()}
             </Text>
           </View>
           <Surface
