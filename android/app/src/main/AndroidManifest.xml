@@ -49,9 +49,9 @@
         </intent-filter>
       </activity>
 
-      <!-- Step Counter Background Service -->
+      <!-- Step Counter Foreground Service -->
       <service
-        android:name=".StepCounterService"
+        android:name=".StepCounterForegroundService"
         android:enabled="true"
         android:exported="false"
         android:stopWithTask="false"
@@ -61,6 +61,13 @@
             android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
             android:value="step_counter" />
       </service>
+
+      <!-- Legacy Step Counter Service -->
+      <service
+        android:name=".StepCounterService"
+        android:enabled="true"
+        android:exported="false"
+        android:stopWithTask="false" />
 
       <!-- Boot Receiver for auto-start -->
       <receiver
