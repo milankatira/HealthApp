@@ -1,99 +1,136 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import { Text, Card, useTheme, Surface } from 'react-native-paper';
-import { Exercise } from '../data/exercises';
+import {View, StyleSheet, TouchableOpacity} from 'react-native';
+import {Text, Card, useTheme, Surface} from 'react-native-paper';
+import {Exercise} from '../data/exercises';
+import {COLORS, SPACING, BORDER_RADIUS} from '../theme';
 
 interface WorkoutCardProps {
-    exercise: Exercise;
-    onPress: (exercise: Exercise) => void;
+  exercise: Exercise;
+  onPress: (exercise: Exercise) => void;
+  isDarkMode?: boolean;
+  theme?: any;
 }
 
-const WorkoutCard: React.FC<WorkoutCardProps> = ({ exercise, onPress }) => {
-    const theme = useTheme();
+const WorkoutCard: React.FC<WorkoutCardProps> = ({
+  exercise,
+  onPress,
+  isDarkMode = false,
+  theme,
+}) => {
+  const getDifficultyColor = (difficulty: string) => {
+    switch (difficulty.toLowerCase()) {
+      case 'beginner':
+        return COLORS.success;
+      case 'intermediate':
+        return COLORS.warning;
+      case 'advanced':
+        return COLORS.accent;
+      default:
+        return theme?.colors?.primary || COLORS.primary;
+    }
+  };
 
-    const getDifficultyColor = (difficulty: string) => {
-        switch (difficulty.toLowerCase()) {
-            case 'beginner': return '#4CAF50';
-            case 'intermediate': return '#FF9800';
-            case 'advanced': return '#F44336';
-            default: return theme.colors.primary;
-        }
-    };
+  const difficultyColor = getDifficultyColor(exercise.difficulty);
 
-    return (
-        <Card style={styles.card} onPress={() => onPress(exercise)}>
-            <Card.Content style={styles.content}>
-                <Surface style={styles.emojiContainer} elevation={1}>
-                    <Text style={styles.emoji}>{exercise.emoji}</Text>
-                </Surface>
-                <View style={styles.textContainer}>
-                    <Text variant="titleMedium" style={styles.title}>{exercise.title}</Text>
-                    <View style={styles.infoRow}>
-                        <Text variant="bodySmall" style={styles.infoText}>{exercise.duration}</Text>
-                        <Text style={styles.dot}>•</Text>
-                        <Text variant="bodySmall" style={styles.infoText}>{exercise.calories} kcal</Text>
-                    </View>
-                </View>
-                <View style={[styles.badge, { backgroundColor: getDifficultyColor(exercise.difficulty) }]}>
-                    <Text variant="labelSmall" style={styles.badgeText}>{exercise.difficulty}</Text>
-                </View>
-            </Card.Content>
-        </Card>
-    );
+  return (
+    <TouchableOpacity
+      onPress={() => onPress(exercise)}
+      activeOpacity={0.7}
+      style={styles.touchable}>
+      <Card
+        style={[
+          styles.card,
+          {backgroundColor: theme?.colors?.surface || '#fff'},
+        ]}
+        mode="elevated"
+        elevation={1}>
+        <Card.Content style={styles.content}>
+          <Surface
+            style={[
+              styles.emojiContainer,
+              {
+                backgroundColor: isDarkMode
+                  ? 'rgba(255,255,255,0.08)'
+                  : 'rgba(0,0,0,0.04)',
+              },
+            ]}
+            elevation={0}>
+            <Text style={styles.emoji}>{exercise.emoji}</Text>
+          </Surface>
+          <View style={styles.textContainer}>
+            <Text
+              variant="titleMedium"
+              style={[
+                styles.title,
+                {color: theme?.colors?.onSurface || '#000'},
+              ]}>
+              {exercise.title}
+            </Text>
+            <View style={styles.infoRow}>
+              <Text
+                variant="bodySmall"
+                style={[
+                  styles.infoText,
+                  {color: theme?.colors?.onSurfaceVariant || 'rgba(0,0,0,0.6)'},
+                ]}>
+                {exercise.duration}
+              </Text>
+              <Text
+                style={[
+                  styles.dot,
+                  {color: theme?.colors?.onSurfaceVariant || 'rgba(0,0,0,0.3)'},
+                ]}>
+                •
+              </Text>
+              <Text
+                variant="bodySmall"
+                style={[
+                  styles.infoText,
+                  {color: theme?.colors?.onSurfaceVariant || 'rgba(0,0,0,0.6)'},
+                ]}>
+                {exercise.calories} kcal
+              </Text>
+            </View>
+          </View>
+          <View style={[styles.badge, {backgroundColor: difficultyColor}]}>
+            <Text variant="labelSmall" style={styles.badgeText}>
+              {exercise.difficulty}
+            </Text>
+          </View>
+        </Card.Content>
+      </Card>
+    </TouchableOpacity>
+  );
 };
 
 const styles = StyleSheet.create({
-    card: {
-        marginBottom: 16,
-        borderRadius: 20,
-        backgroundColor: '#1E293B',
-    },
-    content: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 16,
-    },
-    emojiContainer: {
-        width: 48,
-        height: 48,
-        borderRadius: 12,
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginRight: 16,
-    },
-    emoji: {
-        fontSize: 24,
-    },
-    textContainer: {
-        flex: 1,
-    },
-    title: {
-        fontWeight: 'bold',
-        color: '#FFFFFF',
-    },
-    infoRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginTop: 4,
-    },
-    infoText: {
-        color: 'rgba(255, 255, 255, 0.6)',
-    },
-    dot: {
-        marginHorizontal: 8,
-        color: 'rgba(255, 255, 255, 0.3)',
-    },
-    badge: {
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 8,
-    },
-    badgeText: {
-        fontWeight: 'bold',
-        color: '#FFFFFF',
-        fontSize: 10,
-    },
+  touchable: {marginBottom: SPACING.md},
+  card: {
+    borderRadius: BORDER_RADIUS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
+  },
+  content: {flexDirection: 'row', alignItems: 'center', padding: SPACING.md},
+  emojiContainer: {
+    width: 52,
+    height: 52,
+    borderRadius: BORDER_RADIUS.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: SPACING.md,
+  },
+  emoji: {fontSize: 24},
+  textContainer: {flex: 1},
+  title: {fontWeight: '700', marginBottom: 4},
+  infoRow: {flexDirection: 'row', alignItems: 'center'},
+  infoText: {fontWeight: '500'},
+  dot: {marginHorizontal: SPACING.sm, fontSize: 12},
+  badge: {
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 4,
+    borderRadius: BORDER_RADIUS.sm,
+  },
+  badgeText: {fontWeight: '700', color: '#fff', fontSize: 10},
 });
 
 export default WorkoutCard;

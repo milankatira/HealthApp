@@ -6,26 +6,27 @@ import {
   RefreshControl,
   SafeAreaView,
   StatusBar,
-  Platform,
+  TouchableOpacity,
+  Dimensions,
 } from 'react-native';
-import {
-  Text,
-  Card,
-  Avatar,
-  useTheme,
-  ProgressBar,
-  Surface,
-} from 'react-native-paper';
-import Animated, {FadeInDown, FadeInRight} from 'react-native-reanimated';
+import {Text, useTheme, Surface, IconButton} from 'react-native-paper';
+import Animated, {
+  FadeInDown,
+  FadeInRight,
+  SlideInRight,
+  BounceIn,
+} from 'react-native-reanimated';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
 import ProgressRing from '../components/ProgressRing';
-import StatCard from '../components/StatCard';
 import WeeklyProgressChart from '../components/WeeklyProgressChart';
 import {getUserGoals, getUserProfile} from '../utils/storage';
 import {useAppTheme} from '../context/ThemeContext';
+import {COLORS, SPACING, BORDER_RADIUS, SHADOWS} from '../theme';
 import enhancedStepCounter from '../services/enhancedStepCounter';
 import notificationService from '../services/notificationService';
+
+const {width} = Dimensions.get('window');
 
 const HomeScreen = () => {
   const theme = useTheme();
@@ -47,15 +48,11 @@ const HomeScreen = () => {
         age: p.age.toString(),
         weight: p.weight.toString(),
       });
-      setGoals({steps: g.steps.toString(), calories: g.calories.toString()});
+      setGoals({steps: g.steps, calories: g.calories});
 
-      // Initialize enhanced step counter
       await enhancedStepCounter.initialize();
-
-      // Schedule Smart Notifications (6 PM Daily)
       await notificationService.scheduleDailyProgress();
 
-      // Set up listener for real-time updates
       enhancedStepCounter.onStepCountUpdate((data: any) => {
         setDailySteps(data.steps);
         setDailyDistance(data.distance);
@@ -66,7 +63,6 @@ const HomeScreen = () => {
 
     loadData();
 
-    // Cleanup on unmount
     return () => {
       enhancedStepCounter.removeStepCountListener();
     };
@@ -76,15 +72,11 @@ const HomeScreen = () => {
     const userGoals = await getUserGoals();
     setGoals(userGoals);
 
-    // Get today's stats from enhanced step counter
     const todayStats = await enhancedStepCounter.getTodayStats();
 
-    console.log("Today's step data:", todayStats);
-
     setDailySteps(todayStats.steps);
-    setDailyDistance(parseFloat(todayStats.distance) * 1000); // Convert km to meters for internal use
+    setDailyDistance(parseFloat(todayStats.distance) * 1000);
     setDailyCalories(todayStats.calories);
-    setActiveMinutes(todayStats.activeMinutes);
     setActiveMinutes(todayStats.activeMinutes);
   }, []);
 
@@ -105,286 +97,350 @@ const HomeScreen = () => {
     return 'Good Evening';
   };
 
+  const stepProgress = Math.min(dailySteps / goals.steps, 1);
+  const calorieProgress = Math.min(dailyCalories / goals.calories, 1);
+
   return (
     <SafeAreaView
       style={[styles.container, {backgroundColor: theme.colors.background}]}>
-      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} />
+      <StatusBar
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.colors.background}
+      />
+
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
             tintColor={theme.colors.primary}
+            colors={[theme.colors.primary]}
           />
         }>
         <Animated.View
-          entering={FadeInDown.duration(800)}
+          entering={FadeInDown.duration(600)}
           style={styles.header}>
           <View>
             <Text
               variant="headlineMedium"
-              style={[
-                styles.greeting,
-                {color: isDarkMode ? '#FFFFFF' : '#1E293B'},
-              ]}>
-              {getTimeGreeting()}, Milan
+              style={[styles.greeting, {color: theme.colors.onBackground}]}>
+              {getTimeGreeting()}, {profile.name || 'Friend'}
             </Text>
             <Text
-              variant="bodyLarge"
-              style={[
-                styles.subtitle,
-                {
-                  color: isDarkMode
-                    ? 'rgba(255, 255, 255, 0.7)'
-                    : 'rgba(0, 0, 0, 0.7)',
-                },
-              ]}>
-              Let's smash your goals today!
+              variant="bodyMedium"
+              style={[styles.subtitle, {color: theme.colors.onSurfaceVariant}]}>
+              Ready to reach your goals today?
             </Text>
           </View>
-          <Avatar.Text
-            size={40}
-            label={profile.name.substring(0, 1).toUpperCase() || 'MK'}
-            style={styles.avatar}
-          />
-        </Animated.View>
-
-        {/* WHO Active Minutes Card - Compact Fitbit Style */}
-        <Animated.View
-          entering={FadeInDown.delay(100).duration(800)}
-          style={{marginBottom: 16}}>
           <Surface
             style={[
-              styles.mainCard,
-              {
-                backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF',
-                paddingHorizontal: 20,
-                paddingVertical: 16, // Reduced padding for compactness
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                borderLeftWidth: 4,
-                borderLeftColor: theme.colors.primary, // Changed to Primary color
-              },
+              styles.avatarContainer,
+              {backgroundColor: theme.colors.primaryContainer},
             ]}
-            elevation={2}>
-            <View style={{flexDirection: 'row', alignItems: 'center'}}>
-              <View
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 20,
-                  backgroundColor: isDarkMode
-                    ? 'rgba(45, 212, 191, 0.1)'
-                    : '#F0FDFA',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  marginRight: 12,
-                }}>
-                <MaterialCommunityIcons
-                  name="lightning-bolt"
-                  size={24}
-                  color={theme.colors.primary}
-                />
-              </View>
-              <View>
-                <Text variant="titleSmall" style={{fontWeight: 'bold'}}>
-                  Active Minutes
-                </Text>
-                <Text variant="bodySmall" style={{opacity: 0.6}}>
-                  WHO Goal: 150/wk
-                </Text>
-              </View>
-            </View>
-
-            <View style={{alignItems: 'flex-end'}}>
-              <Text
-                variant="titleMedium"
-                style={{fontWeight: 'bold', color: theme.colors.primary}}>
-                {activeMinutes}{' '}
-                <Text variant="bodySmall" style={{opacity: 0.6}}>
-                  min
-                </Text>
-              </Text>
-              <ProgressBar
-                progress={Math.min(1, activeMinutes / 150)}
-                color={theme.colors.primary}
-                style={{width: 60, height: 4, borderRadius: 2, marginTop: 4}}
-              />
-            </View>
+            elevation={0}>
+            <Text
+              variant="titleMedium"
+              style={{
+                color: theme.colors.onPrimaryContainer,
+                fontWeight: '700',
+              }}>
+              {(profile.name || 'MK').substring(0, 2).toUpperCase()}
+            </Text>
           </Surface>
         </Animated.View>
 
         <Animated.View
-          entering={FadeInDown.delay(200).duration(800)}
-          style={styles.mainCardContainer}>
+          entering={FadeInDown.delay(100).duration(600)}
+          style={styles.mainCard}>
           <Surface
-            style={[styles.mainCard, {backgroundColor: theme.colors.surface}]}
-            elevation={2}>
-            <View style={styles.progressRingWrapper}>
+            style={[
+              styles.progressCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.outlineVariant,
+              },
+            ]}
+            elevation={0}>
+            <View style={styles.progressHeader}>
+              <View style={styles.progressTitleRow}>
+                <MaterialCommunityIcons
+                  name="foot-print"
+                  size={20}
+                  color={theme.colors.primary}
+                />
+                <Text
+                  variant="titleSmall"
+                  style={[
+                    styles.progressTitle,
+                    {color: theme.colors.onSurface},
+                  ]}>
+                  Today's Progress
+                </Text>
+              </View>
+              <Text
+                variant="bodySmall"
+                style={[
+                  styles.goalText,
+                  {color: theme.colors.onSurfaceVariant},
+                ]}>
+                Goal: {goals.steps.toLocaleString()} steps
+              </Text>
+            </View>
+
+            <View style={styles.ringContainer}>
               <ProgressRing
-                progress={dailySteps / goals.steps}
-                size={200}
-                strokeWidth={16}
+                progress={stepProgress}
+                size={180}
+                strokeWidth={14}
                 color={theme.colors.primary}
                 backgroundColor={
                   isDarkMode
-                    ? 'rgba(255, 255, 255, 0.05)'
-                    : 'rgba(0, 0, 0, 0.05)'
+                    ? 'rgba(20, 184, 166, 0.15)'
+                    : 'rgba(20, 184, 166, 0.1)'
                 }
                 label="Steps"
                 value={dailySteps.toLocaleString()}
               />
             </View>
-            <View
-              style={[
-                styles.mainStatsRow,
-                {
-                  borderTopColor: isDarkMode
-                    ? 'rgba(255, 255, 255, 0.05)'
-                    : 'rgba(0, 0, 0, 0.05)',
-                },
-              ]}>
-              <View style={styles.mainStatItem}>
-                <MaterialCommunityIcons name="fire" size={24} color="#F43F5E" />
-                <Text
+
+            <View style={styles.statsRow}>
+              <View style={styles.statItem}>
+                <View
                   style={[
-                    styles.mainStatValue,
-                    {color: isDarkMode ? '#FFFFFF' : '#1E293B'},
-                  ]}>
-                  {dailyCalories.toFixed(0)}
-                </Text>
-                <Text
-                  style={[
-                    styles.mainStatLabel,
+                    styles.statIconBg,
                     {
-                      color: isDarkMode
-                        ? 'rgba(255, 255, 255, 0.5)'
-                        : 'rgba(0, 0, 0, 0.5)',
+                      backgroundColor: isDarkMode
+                        ? 'rgba(244, 63, 94, 0.15)'
+                        : '#FFE4E6',
                     },
                   ]}>
-                  kcal
-                </Text>
+                  <MaterialCommunityIcons
+                    name="fire"
+                    size={18}
+                    color="#F43F5E"
+                  />
+                </View>
+                <View style={styles.statContent}>
+                  <Text
+                    style={[styles.statValue, {color: theme.colors.onSurface}]}>
+                    {dailyCalories.toFixed(0)}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.statLabel,
+                      {color: theme.colors.onSurfaceVariant},
+                    ]}>
+                    kcal
+                  </Text>
+                </View>
               </View>
+
               <View
                 style={[
-                  styles.divider,
-                  {
-                    backgroundColor: isDarkMode
-                      ? 'rgba(255, 255, 255, 0.1)'
-                      : 'rgba(0, 0, 0, 0.1)',
-                  },
+                  styles.statDivider,
+                  {backgroundColor: theme.colors.outlineVariant},
                 ]}
               />
-              <View style={styles.mainStatItem}>
-                <MaterialCommunityIcons
-                  name="map-marker-distance"
-                  size={24}
-                  color={theme.colors.secondary}
-                />
-                <Text
+
+              <View style={styles.statItem}>
+                <View
                   style={[
-                    styles.mainStatValue,
-                    {color: isDarkMode ? '#FFFFFF' : '#1E293B'},
-                  ]}>
-                  {(dailyDistance / 1000).toFixed(2)}
-                </Text>
-                <Text
-                  style={[
-                    styles.mainStatLabel,
+                    styles.statIconBg,
                     {
-                      color: isDarkMode
-                        ? 'rgba(255, 255, 255, 0.5)'
-                        : 'rgba(0, 0, 0, 0.5)',
+                      backgroundColor: isDarkMode
+                        ? 'rgba(139, 92, 246, 0.15)'
+                        : '#EDE9FE',
                     },
                   ]}>
-                  km
-                </Text>
+                  <MaterialCommunityIcons
+                    name="map-marker-distance"
+                    size={18}
+                    color={COLORS.secondary}
+                  />
+                </View>
+                <View style={styles.statContent}>
+                  <Text
+                    style={[styles.statValue, {color: theme.colors.onSurface}]}>
+                    {(dailyDistance / 1000).toFixed(2)}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.statLabel,
+                      {color: theme.colors.onSurfaceVariant},
+                    ]}>
+                    km
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.statDivider,
+                  {backgroundColor: theme.colors.outlineVariant},
+                ]}
+              />
+
+              <View style={styles.statItem}>
+                <View
+                  style={[
+                    styles.statIconBg,
+                    {
+                      backgroundColor: isDarkMode
+                        ? 'rgba(34, 197, 94, 0.15)'
+                        : '#DCFCE7',
+                    },
+                  ]}>
+                  <MaterialCommunityIcons
+                    name="clock-outline"
+                    size={18}
+                    color={COLORS.success}
+                  />
+                </View>
+                <View style={styles.statContent}>
+                  <Text
+                    style={[styles.statValue, {color: theme.colors.onSurface}]}>
+                    {activeMinutes}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.statLabel,
+                      {color: theme.colors.onSurfaceVariant},
+                    ]}>
+                    min
+                  </Text>
+                </View>
               </View>
             </View>
           </Surface>
         </Animated.View>
 
-        {/* Weekly Graph Section */}
-        <Animated.View
-          entering={FadeInDown.delay(300).duration(800)}
-          style={{marginBottom: 24}}>
+        <Animated.View entering={FadeInDown.delay(200).duration(600)}>
           <WeeklyProgressChart />
         </Animated.View>
 
-        <Text style={styles.sectionTitle}>Daily Progress</Text>
+        <Animated.View
+          entering={FadeInDown.delay(300).duration(600)}
+          style={styles.goalsSection}>
+          <Text
+            variant="titleMedium"
+            style={[styles.sectionTitle, {color: theme.colors.onBackground}]}>
+            Today's Goals
+          </Text>
 
-        <Animated.View entering={FadeInRight.delay(400).duration(800)}>
-          <Card style={styles.detailCard}>
-            <Card.Content>
-              <View style={styles.detailHeader}>
-                <View style={styles.detailIconBg}>
-                  <MaterialCommunityIcons
-                    name="walk"
-                    size={24}
-                    color={theme.colors.primary}
-                  />
-                </View>
-                <View style={styles.detailTextContainer}>
-                  <Text variant="titleMedium">Step Goal</Text>
-                  <Text variant="bodySmall">
-                    {dailySteps.toLocaleString()} /{' '}
-                    {goals.steps.toLocaleString()} steps
-                  </Text>
-                </View>
-                <Text
-                  variant="titleLarge"
-                  style={{color: theme.colors.primary}}>
-                  {Math.min(100, Math.round((dailySteps / goals.steps) * 100))}%
-                </Text>
+          <View style={styles.goalsGrid}>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={[
+                styles.goalCard,
+                {backgroundColor: theme.colors.surface},
+              ]}>
+              <View
+                style={[
+                  styles.goalIconContainer,
+                  {
+                    backgroundColor: isDarkMode
+                      ? 'rgba(20, 184, 166, 0.15)'
+                      : '#CCFBF1',
+                  },
+                ]}>
+                <MaterialCommunityIcons
+                  name="shoe-print"
+                  size={24}
+                  color={theme.colors.primary}
+                />
               </View>
-              <ProgressBar
-                progress={Math.min(1, dailySteps / goals.steps)}
-                color={theme.colors.primary}
-                style={styles.progressBar}
-              />
-            </Card.Content>
-          </Card>
-        </Animated.View>
-
-        <Animated.View entering={FadeInRight.delay(600).duration(800)}>
-          <Card style={styles.detailCard}>
-            <Card.Content>
-              <View style={styles.detailHeader}>
+              <Text
+                variant="titleSmall"
+                style={[styles.goalTitle, {color: theme.colors.onSurface}]}>
+                Steps
+              </Text>
+              <Text
+                variant="headlineSmall"
+                style={[styles.goalValue, {color: theme.colors.primary}]}>
+                {dailySteps.toLocaleString()}
+              </Text>
+              <View
+                style={[
+                  styles.progressTrack,
+                  {backgroundColor: theme.colors.outlineVariant},
+                ]}>
                 <View
                   style={[
-                    styles.detailIconBg,
-                    {backgroundColor: 'rgba(244, 63, 94, 0.1)'},
-                  ]}>
-                  <MaterialCommunityIcons
-                    name="fire"
-                    size={24}
-                    color="#F43F5E"
-                  />
-                </View>
-                <View style={styles.detailTextContainer}>
-                  <Text variant="titleMedium">Calorie Burn</Text>
-                  <Text variant="bodySmall">
-                    {dailyCalories.toFixed(0)} / {goals.calories} kcal
-                  </Text>
-                </View>
-                <Text variant="titleLarge" style={{color: '#F43F5E'}}>
-                  {Math.min(
-                    100,
-                    Math.round((dailyCalories / goals.calories) * 100),
-                  )}
-                  %
-                </Text>
+                    styles.progressFill,
+                    {
+                      width: `${stepProgress * 100}%`,
+                      backgroundColor: theme.colors.primary,
+                    },
+                  ]}
+                />
               </View>
-              <ProgressBar
-                progress={Math.min(1, dailyCalories / goals.calories)}
-                color="#F43F5E"
-                style={styles.progressBar}
-              />
-            </Card.Content>
-          </Card>
+              <Text
+                variant="bodySmall"
+                style={[
+                  styles.goalTarget,
+                  {color: theme.colors.onSurfaceVariant},
+                ]}>
+                of {goals.steps.toLocaleString()}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={[
+                styles.goalCard,
+                {backgroundColor: theme.colors.surface},
+              ]}>
+              <View
+                style={[
+                  styles.goalIconContainer,
+                  {
+                    backgroundColor: isDarkMode
+                      ? 'rgba(244, 63, 94, 0.15)'
+                      : '#FFE4E6',
+                  },
+                ]}>
+                <MaterialCommunityIcons name="fire" size={24} color="#F43F5E" />
+              </View>
+              <Text
+                variant="titleSmall"
+                style={[styles.goalTitle, {color: theme.colors.onSurface}]}>
+                Calories
+              </Text>
+              <Text
+                variant="headlineSmall"
+                style={[styles.goalValue, {color: '#F43F5E'}]}>
+                {dailyCalories.toFixed(0)}
+              </Text>
+              <View
+                style={[
+                  styles.progressTrack,
+                  {backgroundColor: theme.colors.outlineVariant},
+                ]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${calorieProgress * 100}%`,
+                      backgroundColor: '#F43F5E',
+                    },
+                  ]}
+                />
+              </View>
+              <Text
+                variant="bodySmall"
+                style={[
+                  styles.goalTarget,
+                  {color: theme.colors.onSurfaceVariant},
+                ]}>
+                of {goals.calories} kcal
+              </Text>
+            </TouchableOpacity>
+          </View>
         </Animated.View>
+
+        <View style={styles.bottomSpacing} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -395,98 +451,142 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
-    paddingBottom: 40,
+    padding: SPACING.lg,
+    paddingTop: SPACING.md,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 24,
-    marginTop: 10,
+    marginBottom: SPACING.lg,
   },
   greeting: {
-    fontWeight: '900',
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
   subtitle: {
-    opacity: 0.6,
-    marginTop: 2,
+    marginTop: SPACING.xs,
   },
-  mainCardContainer: {
-    marginBottom: 24,
-  },
-  mainCard: {
-    borderRadius: 32,
-    padding: 24,
-    alignItems: 'center',
-    backgroundColor: '#1E293B',
-  },
-  progressRingWrapper: {
-    marginBottom: 20,
-  },
-  mainStatsRow: {
-    flexDirection: 'row',
-    width: '100%',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  mainStatItem: {
-    alignItems: 'center',
-  },
-  mainStatValue: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-    marginTop: 4,
-  },
-  mainStatLabel: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.5)',
-  },
-  divider: {
-    width: 1,
-    height: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-    marginBottom: 16,
-    marginLeft: 4,
-  },
-  detailCard: {
-    marginBottom: 16,
-    borderRadius: 20,
-    backgroundColor: '#1E293B',
-  },
-  detailHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  detailIconBg: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: 'rgba(45, 212, 191, 0.1)',
+  avatarContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: BORDER_RADIUS.full,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
   },
-  detailTextContainer: {
+  mainCard: {
+    marginBottom: SPACING.lg,
+  },
+  progressCard: {
+    borderRadius: BORDER_RADIUS.xl,
+    padding: SPACING.lg,
+    borderWidth: 1,
+  },
+  progressHeader: {
+    marginBottom: SPACING.md,
+  },
+  progressTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    marginBottom: SPACING.xs,
+  },
+  progressTitle: {
+    fontWeight: '700',
+  },
+  goalText: {
+    fontWeight: '500',
+  },
+  ringContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: SPACING.md,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: SPACING.md,
+    paddingTop: SPACING.md,
+  },
+  statItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  statIconBg: {
+    width: 40,
+    height: 40,
+    borderRadius: BORDER_RADIUS.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  statContent: {
     flex: 1,
   },
-  progressBar: {
-    height: 8,
-    borderRadius: 4,
+  statValue: {
+    fontSize: 16,
+    fontWeight: '700',
   },
-  avatar: {
-    marginBottom: 16,
-    backgroundColor: '#2DD4BF',
+  statLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  statDivider: {
+    width: 1,
+    height: 40,
+    marginHorizontal: SPACING.sm,
+  },
+  goalsSection: {
+    marginBottom: SPACING.lg,
+  },
+  sectionTitle: {
+    fontWeight: '700',
+    marginBottom: SPACING.md,
+  },
+  goalsGrid: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  goalCard: {
+    flex: 1,
+    borderRadius: BORDER_RADIUS.lg,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.05)',
+  },
+  goalIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: BORDER_RADIUS.md,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
+  },
+  goalTitle: {
+    fontWeight: '600',
+    marginBottom: SPACING.xs,
+  },
+  goalValue: {
+    fontWeight: '800',
+    marginBottom: SPACING.sm,
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: BORDER_RADIUS.full,
+    overflow: 'hidden',
+    marginBottom: SPACING.xs,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: BORDER_RADIUS.full,
+  },
+  goalTarget: {
+    fontWeight: '500',
+  },
+  bottomSpacing: {
+    height: SPACING.xxl,
   },
 });
 

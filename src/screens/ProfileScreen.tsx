@@ -1,12 +1,5 @@
 import React, {useState, useEffect} from 'react';
-import {
-  StyleSheet,
-  View,
-  SafeAreaView,
-  ScrollView,
-  Alert,
-  Platform,
-} from 'react-native';
+import {StyleSheet, View, SafeAreaView, ScrollView, Alert} from 'react-native';
 import {
   Text,
   TextInput,
@@ -16,8 +9,9 @@ import {
   Avatar,
   Divider,
   SegmentedButtons,
-  IconButton,
+  Surface,
 } from 'react-native-paper';
+import Animated, {FadeInDown} from 'react-native-reanimated';
 import {
   getUserProfile,
   getUserGoals,
@@ -25,10 +19,11 @@ import {
   saveUserGoals,
 } from '../utils/storage';
 import {useAppTheme} from '../context/ThemeContext';
+import {SPACING, BORDER_RADIUS} from '../theme';
 
 const ProfileScreen = () => {
   const theme = useTheme();
-  const {themeMode, setThemeMode} = useAppTheme();
+  const {themeMode, setThemeMode, isDarkMode} = useAppTheme();
   const [profile, setProfile] = useState({name: '', age: '', weight: ''});
   const [goals, setGoals] = useState({steps: '', calories: ''});
   const [saving, setSaving] = useState(false);
@@ -77,8 +72,6 @@ const ProfileScreen = () => {
           text: 'Reset',
           style: 'destructive',
           onPress: async () => {
-            // Clear all step data from localStorage
-            // This is a placeholder - actual implementation would clear AsyncStorage
             Alert.alert('Data Reset', 'All fitness data has been reset.');
           },
         },
@@ -89,111 +82,212 @@ const ProfileScreen = () => {
   return (
     <SafeAreaView
       style={[styles.container, {backgroundColor: theme.colors.background}]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.header}>
-          <Avatar.Text
-            size={80}
-            label={profile.name.substring(0, 2).toUpperCase() || 'MK'}
-            style={styles.avatar}
-          />
-          <Text variant="headlineSmall" style={styles.name}>
-            {profile.name || 'Milan Katia'}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}>
+        <Animated.View
+          entering={FadeInDown.duration(600)}
+          style={styles.header}>
+          <Surface
+            style={[
+              styles.avatarContainer,
+              {backgroundColor: theme.colors.primaryContainer},
+            ]}
+            elevation={0}>
+            <Avatar.Text
+              size={72}
+              label={(profile.name || 'MK').substring(0, 2).toUpperCase()}
+              style={styles.avatar}
+              labelStyle={{color: theme.colors.onPrimaryContainer}}
+            />
+          </Surface>
+          <Text
+            variant="headlineSmall"
+            style={[styles.name, {color: theme.colors.onBackground}]}>
+            {profile.name || 'Your Profile'}
           </Text>
-          <Text variant="bodyMedium" style={styles.email}>
+          <Text
+            variant="bodyMedium"
+            style={[styles.email, {color: theme.colors.onSurfaceVariant}]}>
             Health Enthusiast
           </Text>
-        </View>
+        </Animated.View>
 
-        <Card style={styles.card}>
-          <Card.Content>
-            <Text variant="titleMedium" style={styles.sectionTitle}>
-              Appearance
-            </Text>
-            <SegmentedButtons
-              value={themeMode}
-              onValueChange={val => setThemeMode(val as any)}
-              buttons={[
-                {value: 'light', label: 'Light', icon: 'brightness-7'},
-                {value: 'system', label: 'System', icon: 'theme-light-dark'},
-                {value: 'dark', label: 'Dark', icon: 'brightness-4'},
-              ]}
-              style={styles.segmented}
-            />
-
-            <Divider style={styles.divider} />
-
-            <Text variant="titleMedium" style={styles.sectionTitle}>
-              Daily Goals
-            </Text>
-            <View style={styles.inputRow}>
-              <TextInput
-                label="Steps"
-                mode="outlined"
-                value={goals.steps}
-                onChangeText={text => setGoals({...goals, steps: text})}
-                keyboardType="numeric"
-                style={[styles.input, {flex: 1, marginRight: 8}]}
+        <Animated.View entering={FadeInDown.delay(100).duration(600)}>
+          <Card
+            style={[
+              styles.card,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.outlineVariant,
+              },
+            ]}
+            mode="elevated"
+            elevation={0}>
+            <Card.Content>
+              <Text
+                variant="titleMedium"
+                style={[styles.sectionTitle, {color: theme.colors.onSurface}]}>
+                Appearance
+              </Text>
+              <SegmentedButtons
+                value={themeMode}
+                onValueChange={val => setThemeMode(val as any)}
+                buttons={[
+                  {
+                    value: 'light',
+                    label: 'Light',
+                    icon: 'brightness-7',
+                    style: {backgroundColor: theme.colors.surface},
+                  },
+                  {
+                    value: 'system',
+                    label: 'System',
+                    icon: 'theme-light-dark',
+                    style: {backgroundColor: theme.colors.surface},
+                  },
+                  {
+                    value: 'dark',
+                    label: 'Dark',
+                    icon: 'brightness-4',
+                    style: {backgroundColor: theme.colors.surface},
+                  },
+                ]}
+                style={styles.segmented}
+                theme={{
+                  colors: {
+                    secondaryContainer: theme.colors.primaryContainer,
+                    onSecondaryContainer: theme.colors.onPrimaryContainer,
+                  },
+                }}
               />
-              <TextInput
-                label="Calories (kcal)"
-                mode="outlined"
-                value={goals.calories}
-                onChangeText={text => setGoals({...goals, calories: text})}
-                keyboardType="numeric"
-                style={[styles.input, {flex: 1}]}
-              />
-            </View>
 
-            <Divider style={styles.divider} />
-
-            <Text variant="titleMedium" style={styles.sectionTitle}>
-              Personal Info
-            </Text>
-            <TextInput
-              label="Name"
-              mode="outlined"
-              value={profile.name}
-              onChangeText={text => setProfile({...profile, name: text})}
-              style={styles.input}
-            />
-            <View style={styles.inputRow}>
-              <TextInput
-                label="Age"
-                mode="outlined"
-                value={profile.age}
-                onChangeText={text => setProfile({...profile, age: text})}
-                keyboardType="numeric"
-                style={[styles.input, {flex: 1, marginRight: 8}]}
+              <Divider
+                style={[
+                  styles.divider,
+                  {backgroundColor: theme.colors.outlineVariant},
+                ]}
               />
-              <TextInput
-                label="Weight (kg)"
-                mode="outlined"
-                value={profile.weight}
-                onChangeText={text => setProfile({...profile, weight: text})}
-                keyboardType="numeric"
-                style={[styles.input, {flex: 1}]}
-              />
-            </View>
-          </Card.Content>
-          <Card.Actions style={styles.cardActions}>
-            <Button
-              mode="contained"
-              onPress={handleSave}
-              loading={saving}
-              style={styles.saveBtn}>
-              Save Preferences
-            </Button>
-          </Card.Actions>
-        </Card>
 
-        <Button
-          mode="text"
-          onPress={handleResetData}
-          textColor={theme.colors.error}
-          style={styles.disconnectBtn}
-          icon="delete">
-          Reset All Data
-        </Button>
+              <Text
+                variant="titleMedium"
+                style={[styles.sectionTitle, {color: theme.colors.onSurface}]}>
+                Daily Goals
+              </Text>
+              <View style={styles.inputRow}>
+                <TextInput
+                  label="Steps"
+                  mode="outlined"
+                  value={goals.steps}
+                  onChangeText={text => setGoals({...goals, steps: text})}
+                  keyboardType="numeric"
+                  style={[styles.input, {flex: 1, marginRight: SPACING.sm}]}
+                  theme={{
+                    colors: {
+                      background: theme.colors.surface,
+                      outline: theme.colors.outline,
+                    },
+                  }}
+                />
+                <TextInput
+                  label="Calories (kcal)"
+                  mode="outlined"
+                  value={goals.calories}
+                  onChangeText={text => setGoals({...goals, calories: text})}
+                  keyboardType="numeric"
+                  style={[styles.input, {flex: 1}]}
+                  theme={{
+                    colors: {
+                      background: theme.colors.surface,
+                      outline: theme.colors.outline,
+                    },
+                  }}
+                />
+              </View>
+
+              <Divider
+                style={[
+                  styles.divider,
+                  {backgroundColor: theme.colors.outlineVariant},
+                ]}
+              />
+
+              <Text
+                variant="titleMedium"
+                style={[styles.sectionTitle, {color: theme.colors.onSurface}]}>
+                Personal Info
+              </Text>
+              <TextInput
+                label="Name"
+                mode="outlined"
+                value={profile.name}
+                onChangeText={text => setProfile({...profile, name: text})}
+                style={styles.input}
+                theme={{
+                  colors: {
+                    background: theme.colors.surface,
+                    outline: theme.colors.outline,
+                  },
+                }}
+              />
+              <View style={styles.inputRow}>
+                <TextInput
+                  label="Age"
+                  mode="outlined"
+                  value={profile.age}
+                  onChangeText={text => setProfile({...profile, age: text})}
+                  keyboardType="numeric"
+                  style={[styles.input, {flex: 1, marginRight: SPACING.sm}]}
+                  theme={{
+                    colors: {
+                      background: theme.colors.surface,
+                      outline: theme.colors.outline,
+                    },
+                  }}
+                />
+                <TextInput
+                  label="Weight (kg)"
+                  mode="outlined"
+                  value={profile.weight}
+                  onChangeText={text => setProfile({...profile, weight: text})}
+                  keyboardType="numeric"
+                  style={[styles.input, {flex: 1}]}
+                  theme={{
+                    colors: {
+                      background: theme.colors.surface,
+                      outline: theme.colors.outline,
+                    },
+                  }}
+                />
+              </View>
+            </Card.Content>
+            <Card.Actions style={styles.cardActions}>
+              <Button
+                mode="contained"
+                onPress={handleSave}
+                loading={saving}
+                style={styles.saveBtn}
+                buttonColor={theme.colors.primary}
+                labelStyle={{color: theme.colors.onPrimary}}
+                contentStyle={{paddingVertical: 4}}>
+                Save Preferences
+              </Button>
+            </Card.Actions>
+          </Card>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(200).duration(600)}>
+          <Button
+            mode="text"
+            onPress={handleResetData}
+            textColor={theme.colors.error}
+            style={styles.disconnectBtn}
+            icon="delete-forever">
+            Reset All Data
+          </Button>
+        </Animated.View>
+
+        <View style={styles.bottomSpacing} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -204,59 +298,70 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
-    paddingBottom: 40,
+    padding: SPACING.lg,
+    paddingTop: SPACING.md,
   },
   header: {
     alignItems: 'center',
-    marginVertical: 32,
+    marginVertical: SPACING.xl,
+  },
+  avatarContainer: {
+    width: 88,
+    height: 88,
+    borderRadius: BORDER_RADIUS.full,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
   },
   avatar: {
-    marginBottom: 16,
-    backgroundColor: '#2DD4BF',
+    backgroundColor: 'transparent',
   },
   name: {
-    fontWeight: 'bold',
+    fontWeight: '800',
+    marginBottom: SPACING.xs,
   },
   email: {
-    opacity: 0.6,
+    fontWeight: '500',
   },
   card: {
-    borderRadius: 24,
-    paddingVertical: 8,
-    backgroundColor: '#1E293B',
+    borderRadius: BORDER_RADIUS.xl,
+    borderWidth: 1,
+    paddingVertical: SPACING.sm,
   },
   sectionTitle: {
-    fontWeight: 'bold',
-    marginBottom: 16,
+    fontWeight: '700',
+    marginBottom: SPACING.md,
+    marginTop: SPACING.sm,
   },
   segmented: {
-    marginBottom: 8,
+    marginBottom: SPACING.xs,
   },
   divider: {
-    marginVertical: 24,
+    marginVertical: SPACING.lg,
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
   inputRow: {
     flexDirection: 'row',
-    marginBottom: 8,
+    marginBottom: SPACING.sm,
   },
   input: {
-    marginBottom: 12,
+    marginBottom: SPACING.sm,
     backgroundColor: 'transparent',
   },
   cardActions: {
-    padding: 16,
-    paddingTop: 8,
+    padding: SPACING.md,
+    paddingTop: SPACING.sm,
   },
   saveBtn: {
     flex: 1,
-    borderRadius: 12,
-    paddingVertical: 4,
+    borderRadius: BORDER_RADIUS.md,
   },
   disconnectBtn: {
-    marginTop: 24,
+    marginTop: SPACING.lg,
+    alignSelf: 'center',
+  },
+  bottomSpacing: {
+    height: SPACING.xxl,
   },
 });
 
