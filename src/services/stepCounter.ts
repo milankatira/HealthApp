@@ -4,9 +4,10 @@ import {
   Alert,
   NativeModules,
   DeviceEventEmitter,
+  Permission,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getUserProfile } from '../utils/storage';
+import {getUserProfile} from '../utils/storage';
 import notificationService from './notificationService';
 
 const {StepCounterModule} = NativeModules as any;
@@ -28,19 +29,21 @@ class StepCounterService {
   private trackingInterval: NodeJS.Timeout | null = null;
 
   async requestPermissions(): Promise<boolean> {
-    if (Platform.OS === 'android' && Platform.Version >= 29) {
+    if (Platform.OS === 'android') {
       try {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION,
-          {
-            title: 'Activity Recognition Permission',
-            message:
-              'This app needs access to track your steps for fitness tracking.',
-            buttonNeutral: 'Ask Me Later',
-            buttonNegative: 'Cancel',
-            buttonPositive: 'OK',
-          },
-        );
+        const permission = PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION;
+        if (!permission) {
+          return true;
+        }
+
+        const granted = await PermissionsAndroid.request(permission, {
+          title: 'Activity Recognition Permission',
+          message:
+            'This app needs access to track your steps for fitness tracking.',
+          buttonNeutral: 'Ask Me Later',
+          buttonNegative: 'Cancel',
+          buttonPositive: 'OK',
+        });
         return granted === PermissionsAndroid.RESULTS.GRANTED;
       } catch (err) {
         console.error('Permission request error:', err);
@@ -169,12 +172,12 @@ class StepCounterService {
       // Simplified per step: Steps * 0.04 is decent, but let's use weight factor
       // New factor: Weight * 0.0005 per step (approximate)
       this.calculateCalories(this.currentSteps).then(calories => {
-          this.saveStepData({
-            steps: this.currentSteps,
-            distance: distance,
-            calories: calories,
-            timestamp: Date.now(),
-          });
+        this.saveStepData({
+          steps: this.currentSteps,
+          distance: distance,
+          calories: calories,
+          timestamp: Date.now(),
+        });
       });
 
       // Calculate Cadence (Steps per minute, roughly approximated from update interval)
@@ -184,24 +187,28 @@ class StepCounterService {
 
       // WHO Guideline: >100 steps/min is "Moderate Activity"
       const isActiveZone = cadence > 100;
-      const activeMinutesIncrement = isActiveZone ? (5 / 60) : 0; // 5 seconds in minutes
+      const activeMinutesIncrement = isActiveZone ? 5 / 60 : 0; // 5 seconds in minutes
 
       this.calculateCalories(this.currentSteps).then(calories => {
-          this.getDailySteps(new Date().toISOString().split('T')[0]).then(oldData => {
-              const currentActiveMinutes = oldData?.activeMinutes || 0;
+        this.getDailySteps(new Date().toISOString().split('T')[0]).then(
+          oldData => {
+            const currentActiveMinutes = oldData?.activeMinutes || 0;
 
-              this.saveStepData({
-                steps: this.currentSteps,
-                distance: distance,
-                calories: calories,
-                activeMinutes: currentActiveMinutes + activeMinutesIncrement,
-                timestamp: Date.now(),
-              });
-          });
+            this.saveStepData({
+              steps: this.currentSteps,
+              distance: distance,
+              calories: calories,
+              activeMinutes: currentActiveMinutes + activeMinutesIncrement,
+              timestamp: Date.now(),
+            });
+          },
+        );
       });
 
       console.log(
-        `Steps: ${this.currentSteps}, Active Min: ${activeMinutesIncrement > 0 ? '+5s' : '0'}`
+        `Steps: ${this.currentSteps}, Active Min: ${
+          activeMinutesIncrement > 0 ? '+5s' : '0'
+        }`,
       );
 
       // Trigger Smart Notification Milestone
@@ -255,15 +262,15 @@ class StepCounterService {
   }
 
   async calculateCalories(steps: number): Promise<number> {
-      try {
-          const profile = await getUserProfile();
-          const weight = profile.weight || 70; // Fallback to 70kg
-          // Factor: 0.04 kcal per step for 70kg person -> 0.04 / 70 = 0.00057 per kg per step
-          const caloriesPerStepPerKg = 0.00057;
-          return steps * weight * caloriesPerStepPerKg;
-      } catch (error) {
-          return steps * 0.04; // Fallback
-      }
+    try {
+      const profile = await getUserProfile();
+      const weight = profile.weight || 70; // Fallback to 70kg
+      // Factor: 0.04 kcal per step for 70kg person -> 0.04 / 70 = 0.00057 per kg per step
+      const caloriesPerStepPerKg = 0.00057;
+      return steps * weight * caloriesPerStepPerKg;
+    } catch (error) {
+      return steps * 0.04; // Fallback
+    }
   }
 
   async getCurrentCalories(): Promise<number> {
