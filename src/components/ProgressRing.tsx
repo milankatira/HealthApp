@@ -1,97 +1,141 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import React, {useEffect, useRef} from 'react';
+import {View, Text, StyleSheet, Animated, Easing} from 'react-native';
+import Svg, {Circle} from 'react-native-svg';
+import {useAppTheme} from '../context/ThemeContext';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 interface ProgressRingProps {
-    progress: number; // 0 to 1
-    size: number;
-    strokeWidth: number;
-    color: string;
-    backgroundColor: string;
-    label: string;
-    value: string | number;
+  progress: number;
+  size: number;
+  strokeWidth: number;
+  color: string;
+  backgroundColor: string;
+  label: string;
+  value: string | number;
+  showAnimation?: boolean;
 }
 
 const ProgressRing: React.FC<ProgressRingProps> = ({
-    progress,
-    size,
-    strokeWidth,
-    color,
-    backgroundColor,
-    label,
-    value,
+  progress,
+  size,
+  strokeWidth,
+  color,
+  backgroundColor,
+  label,
+  value,
+  showAnimation = true,
 }) => {
-    const radius = (size - strokeWidth) / 2;
-    const circumference = radius * 2 * Math.PI;
-    const animatedValue = useRef(new Animated.Value(0)).current;
+  const {isDarkMode} = useAppTheme();
+  const radius = (size - strokeWidth) / 2;
+  const circumference = radius * 2 * Math.PI;
+  const animatedValue = useRef(new Animated.Value(0)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
 
-    useEffect(() => {
-        Animated.timing(animatedValue, {
-            toValue: progress > 1 ? 1 : progress,
-            duration: 1500,
-            useNativeDriver: true,
-        }).start();
-    }, [progress]);
+  useEffect(() => {
+    if (showAnimation) {
+      Animated.timing(animatedValue, {
+        toValue: Math.min(progress, 1),
+        duration: 1500,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    } else {
+      animatedValue.setValue(Math.min(progress, 1));
+    }
+  }, [progress, showAnimation]);
 
-    const strokeDashoffset = animatedValue.interpolate({
-        inputRange: [0, 1],
-        outputRange: [circumference, 0],
-    });
+  useEffect(() => {
+    if (progress >= 1) {
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.05,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [progress]);
 
-    return (
-        <View style={[styles.container, { width: size, height: size }]}>
-            <Svg width={size} height={size}>
-                <Circle
-                    cx={size / 2}
-                    cy={size / 2}
-                    r={radius}
-                    stroke={backgroundColor}
-                    strokeWidth={strokeWidth}
-                    fill="transparent"
-                />
-                <AnimatedCircle
-                    cx={size / 2}
-                    cy={size / 2}
-                    r={radius}
-                    stroke={color}
-                    strokeWidth={strokeWidth}
-                    fill="transparent"
-                    strokeDasharray={circumference}
-                    strokeDashoffset={strokeDashoffset}
-                    strokeLinecap="round"
-                    rotation="-90"
-                    origin={`${size / 2}, ${size / 2}`}
-                />
-            </Svg>
-            <View style={styles.content}>
-                <Text style={styles.value}>{value}</Text>
-                <Text style={styles.label}>{label}</Text>
-            </View>
-        </View>
-    );
+  const strokeDashoffset = animatedValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [circumference, 0],
+  });
+
+  const theme = useAppTheme();
+  const textColor = isDarkMode
+    ? COLORS.textPrimaryDark
+    : COLORS.textPrimaryLight;
+  const secondaryColor = isDarkMode
+    ? COLORS.textTertiaryDark
+    : COLORS.textTertiaryLight;
+
+  return (
+    <View style={[styles.container, {width: size, height: size}]}>
+      <Animated.View style={{transform: [{scale: pulseAnim}]}}>
+        <Svg width={size} height={size}>
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke={backgroundColor}
+            strokeWidth={strokeWidth}
+            fill="transparent"
+          />
+          <AnimatedCircle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke={color}
+            strokeWidth={strokeWidth}
+            fill="transparent"
+            strokeDasharray={circumference}
+            strokeDashoffset={strokeDashoffset}
+            strokeLinecap="round"
+            rotation="-90"
+            origin={`${size / 2}, ${size / 2}`}
+          />
+        </Svg>
+      </Animated.View>
+      <View style={styles.content}>
+        <Text style={[styles.value, {color: textColor}]}>{value}</Text>
+        <Text style={[styles.label, {color: secondaryColor}]}>{label}</Text>
+      </View>
+    </View>
+  );
+};
+
+const COLORS = {
+  textPrimaryDark: '#FFFFFF',
+  textPrimaryLight: '#0F172A',
+  textTertiaryDark: 'rgba(255, 255, 255, 0.5)',
+  textTertiaryLight: 'rgba(15, 23, 42, 0.5)',
 };
 
 const styles = StyleSheet.create({
-    container: {
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    content: {
-        position: 'absolute',
-        alignItems: 'center',
-    },
-    value: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        color: '#FFFFFF',
-    },
-    label: {
-        fontSize: 12,
-        color: 'rgba(255, 255, 255, 0.6)',
-        marginTop: 2,
-    },
+  container: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  content: {
+    position: 'absolute',
+    alignItems: 'center',
+  },
+  value: {
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -1,
+  },
+  label: {
+    fontSize: 14,
+    marginTop: 4,
+    fontWeight: '500',
+  },
 });
 
 export default ProgressRing;

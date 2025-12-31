@@ -1,102 +1,180 @@
-import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, Text, SafeAreaView, TouchableOpacity } from 'react-native';
+import React, {useState} from 'react';
+import {
+  StyleSheet,
+  ScrollView,
+  View,
+  SafeAreaView,
+  Platform,
+  TouchableOpacity,
+  Dimensions,
+} from 'react-native';
+import {Text, useTheme, Surface, Chip} from 'react-native-paper';
+import Animated, {
+  FadeInDown,
+  FadeInRight,
+  Layout,
+  FadeInUp,
+} from 'react-native-reanimated';
 import WorkoutCard from '../components/WorkoutCard';
-import { exercises, Exercise } from '../data/exercises';
+import {exercises, Exercise} from '../data/exercises';
+import {useAppTheme} from '../context/ThemeContext';
+import {COLORS, SPACING, BORDER_RADIUS} from '../theme';
 
 const categories = ['All', 'Cardio', 'Strength', 'HIIT', 'Flexibility'];
 
 const WorkoutScreen = () => {
-    const [selectedCategory, setSelectedCategory] = useState('All');
+  const theme = useTheme();
+  const {isDarkMode} = useAppTheme();
+  const [selectedCategory, setSelectedCategory] = useState('All');
 
-    const filteredExercises = selectedCategory === 'All'
-        ? exercises
-        : exercises.filter(ex => ex.category === selectedCategory);
+  const filteredExercises =
+    selectedCategory === 'All'
+      ? exercises
+      : exercises.filter(ex => ex.category === selectedCategory);
 
-    const handlePress = (exercise: Exercise) => {
-        // Implement workout start logic here
-        console.log('Starting workout:', exercise.title);
-    };
+  const getCategoryColor = (cat: string) => {
+    switch (cat) {
+      case 'Cardio':
+        return COLORS.accent;
+      case 'Strength':
+        return COLORS.secondary;
+      case 'HIIT':
+        return COLORS.primary;
+      case 'Flexibility':
+        return COLORS.success;
+      default:
+        return theme.colors.primary;
+    }
+  };
 
-    return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.header}>
-                <Text style={styles.title}>Workouts</Text>
-                <Text style={styles.subtitle}>Choose your activity for today</Text>
-            </View>
+  return (
+    <SafeAreaView
+      style={[styles.container, {backgroundColor: theme.colors.background}]}>
+      <Animated.View entering={FadeInDown.duration(600)} style={styles.header}>
+        <Text
+          variant="headlineMedium"
+          style={[styles.title, {color: theme.colors.onBackground}]}>
+          Workouts
+        </Text>
+        <Text
+          variant="bodyMedium"
+          style={[styles.subtitle, {color: theme.colors.onSurfaceVariant}]}>
+          Choose your activity for today
+        </Text>
+      </Animated.View>
 
-            <View style={styles.categoryScrollContainer}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryList}>
-                    {categories.map(cat => (
-                        <TouchableOpacity
-                            key={cat}
-                            style={[styles.categoryBtn, selectedCategory === cat && styles.categoryBtnActive]}
-                            onPress={() => setSelectedCategory(cat)}
-                        >
-                            <Text style={[styles.categoryText, selectedCategory === cat && styles.categoryTextActive]}>{cat}</Text>
-                        </TouchableOpacity>
-                    ))}
-                </ScrollView>
-            </View>
+      <Animated.View
+        entering={FadeInDown.delay(100).duration(600)}
+        style={styles.categoryContainer}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryList}>
+          {categories.map((cat, index) => {
+            const isSelected = selectedCategory === cat;
+            const catColor = getCategoryColor(cat);
+            return (
+              <Animated.View key={cat} entering={FadeInRight.delay(index * 60)}>
+                <TouchableOpacity
+                  onPress={() => setSelectedCategory(cat)}
+                  activeOpacity={0.7}>
+                  <Surface
+                    style={[
+                      styles.chipSurface,
+                      isSelected && {backgroundColor: catColor},
+                      {
+                        borderColor: isSelected
+                          ? catColor
+                          : theme.colors.outlineVariant,
+                      },
+                    ]}
+                    elevation={0}>
+                    <Text
+                      style={[
+                        styles.chipText,
+                        isSelected && {color: '#fff'},
+                        {
+                          color: isSelected
+                            ? '#fff'
+                            : theme.colors.onSurfaceVariant,
+                        },
+                      ]}>
+                      {cat}
+                    </Text>
+                    {isSelected && <View style={styles.chipIndicator} />}
+                  </Surface>
+                </TouchableOpacity>
+              </Animated.View>
+            );
+          })}
+        </ScrollView>
+      </Animated.View>
 
-            <ScrollView contentContainerStyle={styles.workoutList}>
-                {filteredExercises.map(ex => (
-                    <WorkoutCard key={ex.id} exercise={ex} onPress={handlePress} />
-                ))}
-            </ScrollView>
-        </SafeAreaView>
-    );
+      <ScrollView
+        contentContainerStyle={styles.workoutList}
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.workoutHeader}>
+          <Text
+            variant="titleSmall"
+            style={[
+              styles.workoutCount,
+              {color: theme.colors.onSurfaceVariant},
+            ]}>
+            {filteredExercises.length} workouts available
+          </Text>
+        </View>
+        {filteredExercises.map((ex, index) => (
+          <Animated.View
+            key={ex.id}
+            entering={FadeInUp.delay(index * 80).springify()}
+            layout={Layout.springify()}>
+            <WorkoutCard
+              exercise={ex}
+              onPress={() => {}}
+              isDarkMode={isDarkMode}
+              theme={theme}
+            />
+          </Animated.View>
+        ))}
+        <View style={styles.bottomSpacing} />
+      </ScrollView>
+    </SafeAreaView>
+  );
 };
 
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#0F172A',
-    },
-    header: {
-        padding: 20,
-        marginTop: 10,
-    },
-    title: {
-        fontSize: 28,
-        fontWeight: 'bold',
-        color: '#FFFFFF',
-    },
-    subtitle: {
-        fontSize: 16,
-        color: 'rgba(255, 255, 255, 0.6)',
-        marginTop: 4,
-    },
-    categoryScrollContainer: {
-        height: 50,
-        marginBottom: 20,
-    },
-    categoryList: {
-        paddingHorizontal: 15,
-    },
-    categoryBtn: {
-        paddingHorizontal: 20,
-        paddingVertical: 10,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-        marginHorizontal: 5,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.1)',
-    },
-    categoryBtnActive: {
-        backgroundColor: '#A855F7',
-        borderColor: '#A855F7',
-    },
-    categoryText: {
-        color: 'rgba(255, 255, 255, 0.7)',
-        fontWeight: '600',
-    },
-    categoryTextActive: {
-        color: '#FFFFFF',
-    },
-    workoutList: {
-        padding: 20,
-        paddingTop: 0,
-    },
-});
-
 export default WorkoutScreen;
+
+const styles = StyleSheet.create({
+  container: {flex: 1},
+  header: {
+    padding: SPACING.lg,
+    paddingTop: Platform.OS === 'ios' ? SPACING.md : SPACING.xl,
+  },
+  title: {fontWeight: '800'},
+  subtitle: {marginTop: SPACING.xs},
+  categoryContainer: {marginBottom: SPACING.lg},
+  categoryList: {paddingHorizontal: SPACING.lg, paddingRight: SPACING.xl},
+  chipSurface: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: BORDER_RADIUS.full,
+    borderWidth: 1,
+    marginRight: SPACING.sm,
+    height: 40,
+  },
+  chipText: {fontWeight: '600', fontSize: 13},
+  chipIndicator: {
+    position: 'absolute',
+    bottom: 0,
+    width: 20,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.5)',
+  },
+  workoutList: {padding: SPACING.lg, paddingTop: 0},
+  workoutHeader: {marginBottom: SPACING.md},
+  workoutCount: {fontWeight: '500'},
+  bottomSpacing: {height: SPACING.xxl},
+});
