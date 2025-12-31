@@ -12,7 +12,7 @@ import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.util.Log
 
-class StepCounterModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+class StepCounterModule(reactApplicationContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactApplicationContext) {
     companion object {
         const val TAG = "StepCounterModule"
         private const val PREFS_NAME = "StepCounterPrefs"
@@ -25,14 +25,14 @@ class StepCounterModule(reactContext: ReactApplicationContext) : ReactContextBas
     private var bootStepsOnStart = -1
 
     init {
-        sensorManager = reactContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        sensorManager = reactApplicationContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         stepCounterSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
         loadTodayData()
         Log.d(TAG, "StepCounterModule initialized. Sensor available: ${stepCounterSensor != null}")
     }
 
     private fun loadTodayData() {
-        val prefs = reactContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = reactApplicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         lastResetDate = prefs.getString("lastResetDate", "") ?: ""
         todaySteps = prefs.getInt("todaySteps", 0)
         bootStepsOnStart = prefs.getInt("bootSteps", -1)
@@ -49,7 +49,7 @@ class StepCounterModule(reactContext: ReactApplicationContext) : ReactContextBas
     }
 
     private fun saveTodayData() {
-        val prefs = reactContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = reactApplicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit()
             .putString("lastResetDate", lastResetDate)
             .putInt("todaySteps", todaySteps)
@@ -68,10 +68,10 @@ class StepCounterModule(reactContext: ReactApplicationContext) : ReactContextBas
         }
 
         // Start foreground service for real background tracking
-        val intent = Intent(reactContext, StepCounterForegroundService::class.java).apply {
+        val intent = Intent(reactApplicationContext, StepCounterForegroundService::class.java).apply {
             action = StepCounterForegroundService.ACTION_START
         }
-        reactContext.startForegroundService(intent)
+        reactApplicationContext.startForegroundService(intent)
         Log.d(TAG, "Foreground service started")
     }
 
@@ -79,10 +79,10 @@ class StepCounterModule(reactContext: ReactApplicationContext) : ReactContextBas
     fun stopStepCounting() {
         Log.d(TAG, "stopStepCounting called")
 
-        val intent = Intent(reactContext, StepCounterForegroundService::class.java).apply {
+        val intent = Intent(reactApplicationContext, StepCounterForegroundService::class.java).apply {
             action = StepCounterForegroundService.ACTION_STOP
         }
-        reactContext.startService(intent)
+        reactApplicationContext.startService(intent)
         Log.d(TAG, "Stop command sent to service")
     }
 
@@ -109,7 +109,7 @@ class StepCounterModule(reactContext: ReactApplicationContext) : ReactContextBas
             params.putString("message", message)
             params.putString("accuracy", accuracy)
 
-            reactContext
+            reactApplicationContext
                 .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
                 .emit("sensorStatusUpdate", params)
         } catch (e: Exception) {

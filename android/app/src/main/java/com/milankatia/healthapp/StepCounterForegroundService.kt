@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.Sensor
 import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
@@ -72,7 +73,9 @@ class StepCounterForegroundService : Service() {
             return
         }
 
-        Log.d(TAG, "STEP_COUNTER sensor found: ${stepCounterSensor.name}")
+        stepCounterSensor?.let { sensor ->
+            Log.d(TAG, "STEP_COUNTER sensor found: ${sensor.name}")
+        }
 
         acquireWakeLock()
 
@@ -334,8 +337,17 @@ class StepCounterForegroundService : Service() {
 
     private fun sendEventToReact(eventName: String, params: Map<String, Any>) {
         try {
+            val map = Arguments.createMap()
+            params.forEach { (key, value) ->
+                when (value) {
+                    is Int -> map.putInt(key, value)
+                    is Double -> map.putDouble(key, value)
+                    is String -> map.putString(key, value)
+                    is Boolean -> map.putBoolean(key, value)
+                }
+            }
             reactContext?.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
-                ?.emit(eventName, Arguments.makeNativeObject(params))
+                ?.emit(eventName, map)
         } catch (e: Exception) {
             Log.e(TAG, "Error sending event to React: ${e.message}")
         }
