@@ -32,12 +32,6 @@ const HomeScreen = () => {
   const [activeMinutes, setActiveMinutes] = useState(0);
   const [goals, setGoals] = useState({ steps: 10000, calories: 500 });
   const [refreshing, setRefreshing] = useState(false);
-  const [debugInfo, setDebugInfo] = useState({
-    isTracking: false,
-    sensorAvailable: false,
-    lastUpdate: Date.now(),
-    serviceStatus: { isRunning: false, hasModule: false, currentSteps: 0 },
-  });
 
   const fetchData = useCallback(async () => {
     try {
@@ -665,6 +659,29 @@ const styles = StyleSheet.create({
   },
   bottomSpacing: {
     height: SPACING.xxl,
+  },
+  walkingSessionContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: BORDER_RADIUS.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.08)',
+    marginTop: SPACING.md,
+  },
+  walkingSessionContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+  },
+  walkingSessionText: {
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  walkingSessionTimer: {
+    fontWeight: '700',
   },
 });
 
