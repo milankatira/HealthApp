@@ -61,6 +61,9 @@ class StepCounterForegroundService : Service() {
     private var notificationUpdater: Runnable? = null
     private var initialSensorValue = -1
     private var sensorRegistered = false
+    private var lastStepDetectorTimestamp: Long = 0L
+    private var todayActiveTimeMs: Long = 0L
+    private val recentStepTimes: MutableList<Long> = mutableListOf()
 
     private val sensorEventListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
@@ -333,9 +336,27 @@ class StepCounterForegroundService : Service() {
     }
 
     private fun handleStepDetectorEvent() {
-        // Step detector just counts individual steps
+        val now = System.currentTimeMillis()
+        recentStepTimes.add(now)
+        val oneMinuteAgo = now - 60000L
+        while (recentStepTimes.isNotEmpty() && recentStepTimes.first() < oneMinuteAgo) {
+            recentStepTimes.removeAt(0)
+        }
+        val cadence = recentStepTimes.size
+        val thresholdMs = when {
+            cadence >= 130 -> 2000L
+            cadence >= 80 -> 2500L
+            else -> 3000L
+        }
+        if (lastStepDetectorTimestamp > 0) {
+            val diff = now - lastStepDetectorTimestamp
+            if (diff < thresholdMs) {
+                todayActiveTimeMs += diff
+            }
+        }
+        lastStepDetectorTimestamp = now
         currentTodaySteps++
-        Log.d(TAG, "Step detected! Total: $currentTodaySteps")
+        Log.d(TAG, "Step detected! Total: $currentTodaySteps, ActiveMs: $todayActiveTimeMs")
 
         updateNotification(currentTodaySteps)
         sendStepUpdateToReact(currentTodaySteps)
@@ -351,7 +372,8 @@ class StepCounterForegroundService : Service() {
                 "steps" to steps,
                 "distance" to steps * 0.78,
                 "calories" to steps * 0.04,
-                "timestamp" to System.currentTimeMillis()
+                "timestamp" to System.currentTimeMillis(),
+                "activeMinutes" to (todayActiveTimeMs / 60000).toInt()
             ))
         }
     }
@@ -403,7 +425,7 @@ class StepCounterForegroundService : Service() {
         val notification = NotificationCompat.Builder(this, MILESTONE_CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(message)
-            .setSmallIcon(android.R.drawable.ic_menu_directions)
+            .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -456,11 +478,13 @@ class StepCounterForegroundService : Service() {
             currentTodaySteps = prefs.getInt("todaySteps", 0)
             savedBootSteps = prefs.getInt("bootSteps", -1)
             lastMilestoneNotified = prefs.getInt("lastMilestone", 0)
+            todayActiveTimeMs = prefs.getLong("todayActiveMs", 0L)
             Log.d(TAG, "Loaded today steps: $currentTodaySteps")
         } else {
             currentTodaySteps = 0
             savedBootSteps = -1
             lastMilestoneNotified = 0
+            todayActiveTimeMs = 0L
         }
     }
 
@@ -472,6 +496,7 @@ class StepCounterForegroundService : Service() {
                 .putInt("todaySteps", currentTodaySteps)
                 .putInt("bootSteps", savedBootSteps)
                 .putInt("lastMilestone", lastMilestoneNotified)
+                .putLong("todayActiveMs", todayActiveTimeMs)
                 .apply()
             Log.d(TAG, "Saved steps: $currentTodaySteps")
         } catch (e: Exception) {

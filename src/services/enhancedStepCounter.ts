@@ -46,12 +46,15 @@ class EnhancedStepCounterService {
   private lastMilestoneNotified = 0;
 
   private accelData = {x: 0, y: 0, z: 0};
+  private filteredMagnitude = 0;
+  private filterAlpha = 0.2;
   private stepBuffer: number[] = [];
   private peakThreshold = 9.8;
   private stepCooldown = 250;
   private lastStepTimestamp = 0;
   private stepTimestamps: number[] = [];
   private lastActiveCalcTimestamp = 0;
+  private lastUpdateFromAccelerometer = false;
 
   private isBackgroundMode = false;
   private syncInterval: NodeJS.Timeout | null = null;
@@ -373,7 +376,10 @@ class EnhancedStepCounterService {
   }): void {
     this.accelData = {x, y, z};
     const magnitude = Math.sqrt(x * x + y * y + z * z);
-    this.detectStepFromAccelerometer(magnitude);
+    this.filteredMagnitude =
+      this.filterAlpha * magnitude +
+      (1 - this.filterAlpha) * this.filteredMagnitude;
+    this.detectStepFromAccelerometer(this.filteredMagnitude);
   }
 
   private detectStepFromAccelerometer(magnitude: number): void {
@@ -388,16 +394,16 @@ class EnhancedStepCounterService {
       this.stepBuffer.reduce((a, b) => a + b, 0) / this.stepBuffer.length;
 
     const adaptiveThreshold = this.peakThreshold + (avgMagnitude - 9.8) * 0.5;
+    const walkThresholdMs = this.getDynamicWalkThresholdMs();
 
     if (
       magnitude > adaptiveThreshold &&
       currentTime - this.lastStepTimestamp > this.stepCooldown
     ) {
-      // Accumulate active walking time when consecutive steps are within threshold
+      this.lastUpdateFromAccelerometer = true;
       if (this.lastActiveCalcTimestamp > 0) {
         const diff = currentTime - this.lastActiveCalcTimestamp;
-        const WALK_THRESHOLD_MS = 2500;
-        if (diff < WALK_THRESHOLD_MS) {
+        if (diff < walkThresholdMs) {
           this.todayActiveTimeMs += diff;
         }
       }
@@ -408,12 +414,27 @@ class EnhancedStepCounterService {
     }
   }
 
+  private getDynamicWalkThresholdMs(): number {
+    const cadence = this.getCurrentCadence();
+    if (cadence >= 130) return 2000;
+    if (cadence >= 80) return 2500;
+    return 3000;
+  }
+
   private handleNativeStepUpdate(event: any): void {
     if (event && event.steps !== undefined) {
       console.log(
         '[EnhancedStepCounter] Received native step update:',
         event.steps,
       );
+      if (event.activeMinutes !== undefined) {
+        this.todayActiveTimeMs = Math.max(
+          0,
+          Math.floor(event.activeMinutes) * 60000,
+        );
+      } else {
+        this.lastUpdateFromAccelerometer = false;
+      }
       this.updateSteps(event.steps);
     }
   }
@@ -427,9 +448,15 @@ class EnhancedStepCounterService {
     );
 
     // Always update if stepCount is greater, or if currentSteps is 0 (initial load)
-    if (stepCount >= this.currentSteps || this.currentSteps === 0) {
+    if (stepCount > this.currentSteps || this.currentSteps === 0) {
       const previousSteps = this.currentSteps;
+      const stepDiff = stepCount - this.currentSteps;
       this.currentSteps = stepCount;
+
+      // If step updates come from native service (no accelerometer intervals), estimate active time per step
+      if (stepDiff > 0 && !this.lastUpdateFromAccelerometer) {
+        this.todayActiveTimeMs += stepDiff * 600; // ~100 steps/min
+      }
 
       const distance = this.calculateDistance(this.currentSteps);
       const cadence = this.getCurrentCadence();
@@ -451,11 +478,17 @@ class EnhancedStepCounterService {
       );
 
       this.checkMilestone(previousSteps, stepCount);
+    } else if (stepCount < this.currentSteps) {
+      // This case handles a day reset or a bug in the native module
+      console.log(
+        '[EnhancedStepCounter] Detected step count decrease. Resetting current steps.',
+      );
+      this.currentSteps = stepCount;
     } else {
       console.log(
         '[EnhancedStepCounter] Skipping update - stepCount',
         stepCount,
-        'is less than current',
+        'is not greater than current',
         this.currentSteps,
       );
     }
