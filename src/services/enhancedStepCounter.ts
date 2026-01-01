@@ -1,7 +1,6 @@
 import {
   Platform,
   PermissionsAndroid,
-  Alert,
   NativeModules,
   DeviceEventEmitter,
   AppState,
@@ -38,7 +37,8 @@ export interface DailyStepData {
 class EnhancedStepCounterService {
   private isTracking = false;
   private currentSteps = 0;
-  private stepCountListener: ((data: DailyStepData) => void) | null = null;
+  private todayActiveTimeMs = 0;
+  private stepCountListeners: ((data: DailyStepData) => void)[] = [];
   private lastResetDate = '';
   private trackingInterval: NodeJS.Timeout | null = null;
   private accelerometerSubscription: any = null;
@@ -51,10 +51,13 @@ class EnhancedStepCounterService {
   private stepCooldown = 250;
   private lastStepTimestamp = 0;
   private stepTimestamps: number[] = [];
+  private lastActiveCalcTimestamp = 0;
 
   private isBackgroundMode = false;
   private syncInterval: NodeJS.Timeout | null = null;
   private foregroundPollInterval: NodeJS.Timeout | null = null;
+  private userWeightKg = 70;
+  private userHeightCm = 170;
 
   async requestPermissions(): Promise<boolean> {
     if (Platform.OS === 'android') {
@@ -140,6 +143,13 @@ class EnhancedStepCounterService {
     return true;
   }
 
+  private getLocalDateString(date: Date = new Date()): string {
+    const year = date.getFullYear();
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const day = date.getDate().toString().padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   async initialize(): Promise<void> {
     if (this.isTracking) {
       console.log('[EnhancedStepCounter] Already initialized, skipping...');
@@ -154,6 +164,12 @@ class EnhancedStepCounterService {
       // PERMISSIONS ARE ALREADY REQUESTED FROM HOMESCREEN - SKIP REQUESTING AGAIN
       console.log('[EnhancedStepCounter] Loading today data...');
       await this.loadTodayData();
+      try {
+        const profile = await getUserProfile();
+        this.userWeightKg = profile.weight ?? 70;
+        this.userHeightCm = profile.height ?? 170;
+        console.log('[EnhancedStepCounter] Loaded user profile for metrics');
+      } catch (e) {}
 
       console.log('[EnhancedStepCounter] Setting up background job...');
       await this.setupBackgroundJob();
@@ -211,21 +227,24 @@ class EnhancedStepCounterService {
 
   private async loadTodayData(): Promise<void> {
     try {
-      const today = new Date().toISOString().split('T')[0];
+      const today = this.getLocalDateString();
       const storedData = await AsyncStorage.getItem(`@steps_${today}`);
 
       if (storedData) {
         const data: DailyStepData = JSON.parse(storedData);
         this.currentSteps = data.steps;
+        this.todayActiveTimeMs = (data.activeMinutes || 0) * 60 * 1000;
         this.lastResetDate = data.date;
         this.lastMilestoneNotified = data.steps - (data.steps % 1000);
       } else {
         this.currentSteps = 0;
+        this.todayActiveTimeMs = 0;
         this.lastResetDate = today;
         this.lastMilestoneNotified = 0;
       }
     } catch (error) {
       this.currentSteps = 0;
+      this.todayActiveTimeMs = 0;
     }
   }
 
@@ -285,9 +304,10 @@ class EnhancedStepCounterService {
   startTracking(): void {
     console.log('[EnhancedStepCounter] startTracking called');
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = this.getLocalDateString();
     if (this.lastResetDate !== today) {
       this.currentSteps = 0;
+      this.todayActiveTimeMs = 0;
       this.lastResetDate = today;
       this.lastMilestoneNotified = 0;
       console.log('[EnhancedStepCounter] Reset for new day:', today);
@@ -373,12 +393,17 @@ class EnhancedStepCounterService {
       magnitude > adaptiveThreshold &&
       currentTime - this.lastStepTimestamp > this.stepCooldown
     ) {
+      // Accumulate active walking time when consecutive steps are within threshold
+      if (this.lastActiveCalcTimestamp > 0) {
+        const diff = currentTime - this.lastActiveCalcTimestamp;
+        const WALK_THRESHOLD_MS = 2500;
+        if (diff < WALK_THRESHOLD_MS) {
+          this.todayActiveTimeMs += diff;
+        }
+      }
+      this.lastActiveCalcTimestamp = currentTime;
       this.lastStepTimestamp = currentTime;
       this.stepTimestamps.push(currentTime);
-
-      const oneMinuteAgo = currentTime - 60000;
-      this.stepTimestamps = this.stepTimestamps.filter(t => t > oneMinuteAgo);
-
       this.updateSteps(this.currentSteps + 1);
     }
   }
@@ -408,20 +433,22 @@ class EnhancedStepCounterService {
 
       const distance = this.calculateDistance(this.currentSteps);
       const cadence = this.getCurrentCadence();
-      const activeMinutes = this.calculateActiveMinutes();
+      const activeMinutes = Math.floor(this.todayActiveTimeMs / 60000);
       const avgPace = this.calculateAveragePace();
 
-      this.calculateCalories(this.currentSteps).then(calories => {
-        this.saveStepData({
-          steps: this.currentSteps,
-          distance: distance,
-          calories: calories,
-          cadence: cadence,
-          activeMinutes: activeMinutes,
-          avgPace: avgPace,
-          timestamp: Date.now(),
-        });
-      });
+      this.calculateCalories(this.currentSteps, activeMinutes).then(
+        calories => {
+          this.saveStepData({
+            steps: this.currentSteps,
+            distance: distance,
+            calories: calories,
+            cadence: cadence,
+            activeMinutes: activeMinutes,
+            avgPace: avgPace,
+            timestamp: Date.now(),
+          });
+        },
+      );
 
       this.checkMilestone(previousSteps, stepCount);
     } else {
@@ -451,13 +478,31 @@ class EnhancedStepCounterService {
   }
 
   private calculateDistance(steps: number): number {
-    return steps * 0.78;
+    const stepLengthM =
+      this.userHeightCm && this.userHeightCm > 0
+        ? (0.413 * this.userHeightCm) / 100
+        : 0.78;
+    return steps * stepLengthM;
   }
 
-  private async calculateCalories(steps: number): Promise<number> {
+  private async calculateCalories(
+    steps: number,
+    activeMinutes: number,
+  ): Promise<number> {
     try {
-      const profile = await getUserProfile();
-      const weight = profile.weight || 70;
+      const weight = this.userWeightKg || 70;
+      if (activeMinutes && activeMinutes > 0) {
+        const distanceKm = this.calculateDistance(steps) / 1000;
+        const hours = activeMinutes / 60;
+        const speedKmh = hours > 0 ? distanceKm / hours : 0;
+        let MET = 3.5;
+        if (speedKmh < 3) MET = 2.0;
+        else if (speedKmh < 4) MET = 3.3;
+        else if (speedKmh < 5.5) MET = 3.8;
+        else if (speedKmh < 6.5) MET = 4.5;
+        else MET = 6.0;
+        return ((MET * 3.5 * weight) / 200) * activeMinutes;
+      }
       const caloriesPerStepPerKg = 0.00057;
       return steps * weight * caloriesPerStepPerKg;
     } catch (error) {
@@ -470,31 +515,20 @@ class EnhancedStepCounterService {
     return recentSteps;
   }
 
-  private calculateActiveMinutes(): number {
-    const activeSteps = this.stepTimestamps.filter((_, index) => {
-      if (index === 0) return false;
-      const interval =
-        this.stepTimestamps[index] - this.stepTimestamps[index - 1];
-      return interval < 600;
-    }).length;
-
-    return activeSteps > 0 ? 1 : 0;
-  }
-
   private calculateAveragePace(): number {
     const distanceKm = this.calculateDistance(this.currentSteps) / 1000;
     if (distanceKm === 0) return 0;
 
-    const cadence = this.getCurrentCadence();
-    if (cadence === 0) return 0;
+    const activeMinutes = Math.floor(this.todayActiveTimeMs / 60000);
+    if (activeMinutes === 0) return 0;
 
-    const totalMinutes = (this.currentSteps / cadence) * 60;
-    return totalMinutes / distanceKm;
+    // Pace = Minutes / Kilometers
+    return activeMinutes / distanceKm;
   }
 
   private async saveStepData(data: Partial<DailyStepData>): Promise<void> {
     try {
-      const today = new Date().toISOString().split('T')[0];
+      const today = this.getLocalDateString();
       const existingData = await AsyncStorage.getItem(`@steps_${today}`);
 
       let dailyData: DailyStepData;
@@ -516,9 +550,7 @@ class EnhancedStepCounterService {
 
       await AsyncStorage.setItem(`@steps_${today}`, JSON.stringify(dailyData));
 
-      if (this.stepCountListener) {
-        this.stepCountListener(dailyData);
-      }
+      this.stepCountListeners.forEach(listener => listener(dailyData));
     } catch (error) {}
   }
 
@@ -574,13 +606,16 @@ class EnhancedStepCounterService {
     avgPace: string;
     goalProgress: number;
   }> {
-    const today = new Date().toISOString().split('T')[0];
+    const today = this.getLocalDateString();
     const todayData = await this.getDailySteps(today);
 
     const steps = todayData?.steps || this.currentSteps || 0;
-    const distance = ((steps * 0.78) / 1000).toFixed(2);
-    const calories = todayData?.calories || 0;
-    const activeMinutes = todayData?.activeMinutes || 0;
+    const distance = (this.calculateDistance(steps) / 1000).toFixed(2);
+    const activeMinutes =
+      todayData?.activeMinutes || Math.floor(this.todayActiveTimeMs / 60000);
+    const calories =
+      todayData?.calories ??
+      (await this.calculateCalories(steps, activeMinutes));
     const cadence = todayData?.cadence || 0;
     const avgPace = todayData?.avgPace ? todayData.avgPace.toFixed(1) : '0.0';
 
@@ -660,12 +695,65 @@ class EnhancedStepCounterService {
     }
   }
 
-  onStepCountUpdate(listener: (data: DailyStepData) => void): void {
-    this.stepCountListener = listener;
+  async getStepsForDateRange(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<DailyStepData[]> {
+    try {
+      const keys: string[] = [];
+      const dateMap: string[] = [];
+      const current = new Date(startDate);
+      const end = new Date(endDate);
+
+      // Normalize dates to ensure full coverage
+      current.setHours(0, 0, 0, 0);
+      end.setHours(0, 0, 0, 0);
+
+      while (current <= end) {
+        const dateStr = this.getLocalDateString(current);
+        keys.push(`@steps_${dateStr}`);
+        dateMap.push(dateStr);
+        current.setDate(current.getDate() + 1);
+      }
+
+      if (keys.length === 0) return [];
+
+      const result = await AsyncStorage.multiGet(keys);
+
+      return result.map(([_key, value], index) => {
+        if (value) {
+          return JSON.parse(value);
+        }
+        // Return empty data structure if no data exists for that day
+        return {
+          date: dateMap[index],
+          steps: 0,
+          distance: 0,
+          calories: 0,
+          activeMinutes: 0,
+          cadence: 0,
+          avgPace: 0,
+          timestamp: new Date(dateMap[index]).getTime(),
+        };
+      });
+    } catch (error) {
+      console.error('[EnhancedStepCounter] Error fetching range:', error);
+      return [];
+    }
   }
 
-  removeStepCountListener(): void {
-    this.stepCountListener = null;
+  onStepCountUpdate(listener: (data: DailyStepData) => void): void {
+    this.stepCountListeners.push(listener);
+  }
+
+  removeStepCountListener(listener?: (data: DailyStepData) => void): void {
+    if (listener) {
+      this.stepCountListeners = this.stepCountListeners.filter(
+        l => l !== listener,
+      );
+    } else {
+      this.stepCountListeners = [];
+    }
   }
 
   isTrackingActive(): boolean {

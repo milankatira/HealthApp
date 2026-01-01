@@ -1,7 +1,8 @@
-import React, {useEffect, useRef} from 'react';
-import {View, Text, StyleSheet, Animated, Easing} from 'react-native';
-import Svg, {Circle, Defs, LinearGradient, Stop} from 'react-native-svg';
-import {useAppTheme} from '../context/ThemeContext';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
+import { useAppTheme } from '../context/ThemeContext';
+import { COLORS } from '../theme';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -26,7 +27,7 @@ const ProgressRing: React.FC<ProgressRingProps> = ({
   value,
   showAnimation = true,
 }) => {
-  const {isDarkMode} = useAppTheme();
+  const { isDarkMode } = useAppTheme();
   const radius = (size - strokeWidth) / 2;
   const circumference = radius * 2 * Math.PI;
   const animatedValue = useRef(new Animated.Value(0)).current;
@@ -76,20 +77,9 @@ const ProgressRing: React.FC<ProgressRingProps> = ({
     : COLORS.textTertiaryLight;
 
   return (
-    <View style={[styles.container, {width: size, height: size}]}>
-      <Animated.View style={{transform: [{scale: pulseAnim}]}}>
+    <View style={[styles.container, { width: size, height: size }]}>
+      <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
         <Svg width={size} height={size}>
-          <Defs>
-            <LinearGradient
-              id="progressGradient"
-              x1="0%"
-              y1="0%"
-              x2="100%"
-              y2="100%">
-              <Stop offset="0%" stopColor={color} stopOpacity={0.8} />
-              <Stop offset="100%" stopColor={color} stopOpacity={1} />
-            </LinearGradient>
-          </Defs>
           <Circle
             cx={size / 2}
             cy={size / 2}
@@ -102,7 +92,7 @@ const ProgressRing: React.FC<ProgressRingProps> = ({
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke="url(#progressGradient)"
+            stroke={color}
             strokeWidth={strokeWidth}
             fill="transparent"
             strokeDasharray={circumference}
@@ -114,19 +104,14 @@ const ProgressRing: React.FC<ProgressRingProps> = ({
         </Svg>
       </Animated.View>
       <View style={styles.content}>
-        <Text style={[styles.value, {color: textColor}]}>{value}</Text>
-        <Text style={[styles.label, {color: secondaryColor}]}>{label}</Text>
+        <Text style={[styles.value, { color: textColor }]}>{value}</Text>
+        <Text style={[styles.label, { color: secondaryColor }]}>{label}</Text>
       </View>
     </View>
   );
 };
 
-const COLORS = {
-  textPrimaryDark: '#FFFFFF',
-  textPrimaryLight: '#0F172A',
-  textTertiaryDark: 'rgba(255, 255, 255, 0.5)',
-  textTertiaryLight: 'rgba(15, 23, 42, 0.5)',
-};
+
 
 const styles = StyleSheet.create({
   container: {

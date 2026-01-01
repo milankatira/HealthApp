@@ -65,7 +65,7 @@ class StepCounterForegroundService : Service() {
     private val sensorEventListener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
             Log.d(TAG, "Sensor changed: ${event.sensor.type}, value: ${event.values[0].toInt()}")
-            
+
             when (event.sensor.type) {
                 Sensor.TYPE_STEP_COUNTER -> handleStepCounterEvent(event.values[0].toInt())
                 Sensor.TYPE_STEP_DETECTOR -> handleStepDetectorEvent()
@@ -79,7 +79,7 @@ class StepCounterForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         Log.d(TAG, "Service onCreate")
-        
+
         createNotificationChannel()
 
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -119,7 +119,7 @@ class StepCounterForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Log.d(TAG, "Service onStartCommand: ${intent?.action}")
-        
+
         when (intent?.action) {
             ACTION_START -> startTracking()
             ACTION_STOP -> stopTracking()
@@ -222,7 +222,7 @@ class StepCounterForegroundService : Service() {
 
     private fun registerSensors() {
         sensorRegistered = false
-        
+
         // Try STEP_COUNTER first (most accurate)
         if (stepCounterSensor != null) {
             try {
@@ -281,7 +281,7 @@ class StepCounterForegroundService : Service() {
 
     private fun handleStepCounterEvent(totalStepsSinceBoot: Int) {
         Log.d(TAG, "Step counter event: $totalStepsSinceBoot")
-        
+
         val prefs = getSharedPreferences("StepCounterPrefs", Context.MODE_PRIVATE)
         val today = getTodayDateString()
         var bootStepsRef = prefs.getInt("bootSteps", -1)
@@ -336,7 +336,7 @@ class StepCounterForegroundService : Service() {
         // Step detector just counts individual steps
         currentTodaySteps++
         Log.d(TAG, "Step detected! Total: $currentTodaySteps")
-        
+
         updateNotification(currentTodaySteps)
         sendStepUpdateToReact(currentTodaySteps)
         checkMilestone(currentTodaySteps)
@@ -518,11 +518,12 @@ class StepCounterForegroundService : Service() {
 
         val goal = 10000
         val progressPercent = if (goal > 0) (steps * 100 / goal).coerceIn(0, 100) else 0
+        val calories = (steps * 0.04).toInt()
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("🚶 HealthApp")
-            .setContentText("$steps steps • $progressPercent%")
-            .setSmallIcon(android.R.drawable.ic_menu_directions)
+            .setContentText("$steps steps • $calories kcal • $progressPercent%")
+            .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)

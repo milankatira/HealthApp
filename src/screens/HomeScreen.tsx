@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useCallback} from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -11,33 +11,32 @@ import {
   AppState,
   AppStateStatus,
 } from 'react-native';
-import {Text, useTheme, Surface} from 'react-native-paper';
-import Animated, {FadeInDown} from 'react-native-reanimated';
-import LinearGradient from 'react-native-linear-gradient';
+import { Text, useTheme, Surface } from 'react-native-paper';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
 import ProgressRing from '../components/ProgressRing';
 import WeeklyProgressChart from '../components/WeeklyProgressChart';
-import {getUserGoals, getUserProfile} from '../utils/storage';
-import {useAppTheme} from '../context/ThemeContext';
-import {COLORS, SPACING, BORDER_RADIUS} from '../theme';
+import { getUserGoals, getUserProfile } from '../utils/storage';
+import { useAppTheme } from '../context/ThemeContext';
+import { COLORS, SPACING, BORDER_RADIUS } from '../theme';
 import enhancedStepCounter from '../services/enhancedStepCounter';
 
 const HomeScreen = () => {
   const theme = useTheme();
-  const {isDarkMode} = useAppTheme();
-  const [profile, setProfile] = useState({name: '', age: '', weight: ''});
+  const { isDarkMode } = useAppTheme();
+  const [profile, setProfile] = useState({ name: '', age: '', weight: '' });
   const [dailySteps, setDailySteps] = useState(0);
   const [dailyDistance, setDailyDistance] = useState(0);
   const [dailyCalories, setDailyCalories] = useState(0);
   const [activeMinutes, setActiveMinutes] = useState(0);
-  const [goals, setGoals] = useState({steps: 10000, calories: 500});
+  const [goals, setGoals] = useState({ steps: 10000, calories: 500 });
   const [refreshing, setRefreshing] = useState(false);
   const [debugInfo, setDebugInfo] = useState({
     isTracking: false,
     sensorAvailable: false,
     lastUpdate: Date.now(),
-    serviceStatus: {isRunning: false, hasModule: false, currentSteps: 0},
+    serviceStatus: { isRunning: false, hasModule: false, currentSteps: 0 },
   });
 
   const fetchData = useCallback(async () => {
@@ -89,7 +88,7 @@ const HomeScreen = () => {
             age: p.age.toString(),
             weight: p.weight.toString(),
           });
-          setGoals({steps: g.steps, calories: g.calories});
+          setGoals({ steps: g.steps, calories: g.calories });
         }
 
         // Now initialize step counter (permissions already granted)
@@ -166,7 +165,7 @@ const HomeScreen = () => {
 
   return (
     <SafeAreaView
-      style={[styles.container, {backgroundColor: theme.colors.background}]}>
+      style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <StatusBar
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
         backgroundColor={theme.colors.background}
@@ -188,19 +187,19 @@ const HomeScreen = () => {
           <View>
             <Text
               variant="headlineMedium"
-              style={[styles.greeting, {color: theme.colors.onBackground}]}>
+              style={[styles.greeting, { color: theme.colors.onBackground }]}>
               {getTimeGreeting()}, {profile.name || 'Friend'}
             </Text>
             <Text
               variant="bodyMedium"
-              style={[styles.subtitle, {color: theme.colors.onSurfaceVariant}]}>
+              style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
               {getMotivationMessage()}
             </Text>
           </View>
           <Surface
             style={[
               styles.avatarContainer,
-              {backgroundColor: theme.colors.primaryContainer},
+              { backgroundColor: theme.colors.primaryContainer },
             ]}
             elevation={0}>
             <Text
@@ -217,22 +216,17 @@ const HomeScreen = () => {
         <Animated.View
           entering={FadeInDown.delay(100).duration(600)}
           style={styles.mainCard}>
-          <LinearGradient
-            colors={
-              isDarkMode
-                ? ['rgba(18, 18, 26, 0.95)', 'rgba(26, 26, 38, 0.95)']
-                : ['rgba(255, 255, 255, 0.95)', 'rgba(248, 250, 252, 0.95)']
-            }
-            style={styles.progressCard}>
-            <Surface
-              style={[
-                styles.progressCardInner,
-                {
-                  backgroundColor: 'transparent',
-                  borderColor: theme.colors.outlineVariant,
-                },
-              ]}
-              elevation={0}>
+          <Surface
+            style={[
+              styles.progressCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.outlineVariant,
+                borderWidth: 1,
+              },
+            ]}
+            elevation={0}>
+            <View style={styles.progressCardInner}>
               <View style={styles.progressHeader}>
                 <View style={styles.progressTitleRow}>
                   <MaterialCommunityIcons
@@ -244,7 +238,7 @@ const HomeScreen = () => {
                     variant="titleSmall"
                     style={[
                       styles.progressTitle,
-                      {color: theme.colors.onSurface},
+                      { color: theme.colors.onSurface },
                     ]}>
                     Today's Progress
                   </Text>
@@ -253,7 +247,7 @@ const HomeScreen = () => {
                   variant="bodySmall"
                   style={[
                     styles.goalText,
-                    {color: theme.colors.onSurfaceVariant},
+                    { color: theme.colors.onSurfaceVariant },
                   ]}>
                   Goal: {goals.steps.toLocaleString()} steps
                 </Text>
@@ -296,14 +290,14 @@ const HomeScreen = () => {
                     <Text
                       style={[
                         styles.statValue,
-                        {color: theme.colors.onSurface},
+                        { color: theme.colors.onSurface },
                       ]}>
                       {dailyCalories.toFixed(0)}
                     </Text>
                     <Text
                       style={[
                         styles.statLabel,
-                        {color: theme.colors.onSurfaceVariant},
+                        { color: theme.colors.onSurfaceVariant },
                       ]}>
                       kcal
                     </Text>
@@ -313,7 +307,7 @@ const HomeScreen = () => {
                 <View
                   style={[
                     styles.statDivider,
-                    {backgroundColor: theme.colors.outlineVariant},
+                    { backgroundColor: theme.colors.outlineVariant },
                   ]}
                 />
 
@@ -337,14 +331,14 @@ const HomeScreen = () => {
                     <Text
                       style={[
                         styles.statValue,
-                        {color: theme.colors.onSurface},
+                        { color: theme.colors.onSurface },
                       ]}>
                       {(dailyDistance / 1000).toFixed(2)}
                     </Text>
                     <Text
                       style={[
                         styles.statLabel,
-                        {color: theme.colors.onSurfaceVariant},
+                        { color: theme.colors.onSurfaceVariant },
                       ]}>
                       km
                     </Text>
@@ -354,7 +348,7 @@ const HomeScreen = () => {
                 <View
                   style={[
                     styles.statDivider,
-                    {backgroundColor: theme.colors.outlineVariant},
+                    { backgroundColor: theme.colors.outlineVariant },
                   ]}
                 />
 
@@ -378,22 +372,22 @@ const HomeScreen = () => {
                     <Text
                       style={[
                         styles.statValue,
-                        {color: theme.colors.onSurface},
+                        { color: theme.colors.onSurface },
                       ]}>
                       {activeMinutes}
                     </Text>
                     <Text
                       style={[
                         styles.statLabel,
-                        {color: theme.colors.onSurfaceVariant},
+                        { color: theme.colors.onSurfaceVariant },
                       ]}>
                       min
                     </Text>
                   </View>
                 </View>
               </View>
-            </Surface>
-          </LinearGradient>
+            </View>
+          </Surface>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(200).duration(600)}>
@@ -405,7 +399,7 @@ const HomeScreen = () => {
           style={styles.goalsSection}>
           <Text
             variant="titleMedium"
-            style={[styles.sectionTitle, {color: theme.colors.onBackground}]}>
+            style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>
             Today's Goals
           </Text>
 
@@ -414,7 +408,7 @@ const HomeScreen = () => {
               activeOpacity={0.7}
               style={[
                 styles.goalCard,
-                {backgroundColor: theme.colors.surface},
+                { backgroundColor: theme.colors.surface },
               ]}>
               <View
                 style={[
@@ -433,18 +427,18 @@ const HomeScreen = () => {
               </View>
               <Text
                 variant="titleSmall"
-                style={[styles.goalTitle, {color: theme.colors.onSurface}]}>
+                style={[styles.goalTitle, { color: theme.colors.onSurface }]}>
                 Steps
               </Text>
               <Text
                 variant="headlineSmall"
-                style={[styles.goalValue, {color: theme.colors.primary}]}>
+                style={[styles.goalValue, { color: theme.colors.primary }]}>
                 {dailySteps.toLocaleString()}
               </Text>
               <View
                 style={[
                   styles.progressTrack,
-                  {backgroundColor: theme.colors.outlineVariant},
+                  { backgroundColor: theme.colors.outlineVariant },
                 ]}>
                 <View
                   style={[
@@ -460,7 +454,7 @@ const HomeScreen = () => {
                 variant="bodySmall"
                 style={[
                   styles.goalTarget,
-                  {color: theme.colors.onSurfaceVariant},
+                  { color: theme.colors.onSurfaceVariant },
                 ]}>
                 of {goals.steps.toLocaleString()}
               </Text>
@@ -470,7 +464,7 @@ const HomeScreen = () => {
               activeOpacity={0.7}
               style={[
                 styles.goalCard,
-                {backgroundColor: theme.colors.surface},
+                { backgroundColor: theme.colors.surface },
               ]}>
               <View
                 style={[
@@ -485,18 +479,18 @@ const HomeScreen = () => {
               </View>
               <Text
                 variant="titleSmall"
-                style={[styles.goalTitle, {color: theme.colors.onSurface}]}>
+                style={[styles.goalTitle, { color: theme.colors.onSurface }]}>
                 Calories
               </Text>
               <Text
                 variant="headlineSmall"
-                style={[styles.goalValue, {color: '#F43F5E'}]}>
+                style={[styles.goalValue, { color: '#F43F5E' }]}>
                 {dailyCalories.toFixed(0)}
               </Text>
               <View
                 style={[
                   styles.progressTrack,
-                  {backgroundColor: theme.colors.outlineVariant},
+                  { backgroundColor: theme.colors.outlineVariant },
                 ]}>
                 <View
                   style={[
@@ -512,7 +506,7 @@ const HomeScreen = () => {
                 variant="bodySmall"
                 style={[
                   styles.goalTarget,
-                  {color: theme.colors.onSurfaceVariant},
+                  { color: theme.colors.onSurfaceVariant },
                 ]}>
                 of {goals.calories} kcal
               </Text>
