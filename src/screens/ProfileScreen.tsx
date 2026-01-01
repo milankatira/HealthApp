@@ -1,31 +1,43 @@
-import React, {useState, useEffect} from 'react';
-import {StyleSheet, View, SafeAreaView, ScrollView, Alert} from 'react-native';
+import React, { useState, useEffect } from 'react';
+import {
+  StyleSheet,
+  ScrollView,
+  View,
+  SafeAreaView,
+  Alert,
+  Dimensions,
+  TouchableOpacity,
+  Platform,
+} from 'react-native';
 import {
   Text,
   TextInput,
   Button,
   useTheme,
-  Card,
   Avatar,
   Divider,
-  SegmentedButtons,
   Surface,
+  Switch,
 } from 'react-native-paper';
-import Animated, {FadeInDown} from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import _Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+const Icon = _Icon as any;
 import {
   getUserProfile,
   getUserGoals,
   saveUserProfile,
   saveUserGoals,
 } from '../utils/storage';
-import {useAppTheme} from '../context/ThemeContext';
-import {SPACING, BORDER_RADIUS} from '../theme';
+import { useAppTheme } from '../context/ThemeContext';
+import { COLORS, SPACING, BORDER_RADIUS } from '../theme';
+
+const { width } = Dimensions.get('window');
 
 const ProfileScreen = () => {
   const theme = useTheme();
-  const {themeMode, setThemeMode, isDarkMode} = useAppTheme();
-  const [profile, setProfile] = useState({name: '', age: '', weight: ''});
-  const [goals, setGoals] = useState({steps: '', calories: ''});
+  const { themeMode, setThemeMode, isDarkMode } = useAppTheme();
+  const [profile, setProfile] = useState({ name: '', age: '', weight: '', height: '' });
+  const [goals, setGoals] = useState({ steps: '', calories: '' });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -34,10 +46,11 @@ const ProfileScreen = () => {
       const g = await getUserGoals();
       setProfile({
         name: p.name,
-        age: p.age.toString(),
-        weight: p.weight.toString(),
+        age: (p.age ?? 0).toString(),
+        weight: (p.weight ?? 0).toString(),
+        height: (p.height ?? 170).toString(),
       });
-      setGoals({steps: g.steps.toString(), calories: g.calories.toString()});
+      setGoals({ steps: g.steps.toString(), calories: g.calories.toString() });
     };
     loadData();
   }, []);
@@ -49,6 +62,7 @@ const ProfileScreen = () => {
         name: profile.name,
         age: parseInt(profile.age) || 0,
         weight: parseInt(profile.weight) || 0,
+        height: parseInt(profile.height) || 0,
       });
       await saveUserGoals({
         steps: parseInt(goals.steps) || 0,
@@ -67,7 +81,7 @@ const ProfileScreen = () => {
       'Reset All Data',
       'Are you sure you want to reset all fitness data?',
       [
-        {text: 'Cancel', style: 'cancel'},
+        { text: 'Cancel', style: 'cancel' },
         {
           text: 'Reset',
           style: 'destructive',
@@ -79,289 +93,325 @@ const ProfileScreen = () => {
     );
   };
 
+  const SettingItem = ({
+    icon,
+    label,
+    value,
+    onPress,
+    rightElement,
+  }: {
+    icon: string;
+    label: string;
+    value?: string;
+    onPress?: () => void;
+    rightElement?: React.ReactNode;
+  }) => (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={!onPress}
+      activeOpacity={0.7}
+      style={styles.settingItem}>
+      <View
+        style={[
+          styles.settingIcon,
+          { backgroundColor: isDarkMode ? '#333' : '#F0F0F0' },
+        ]}>
+        <Icon
+          name={icon}
+          size={22}
+          color={isDarkMode ? '#fff' : theme.colors.primary}
+        />
+      </View>
+      <View style={styles.settingContent}>
+        <Text style={[styles.settingLabel, { color: theme.colors.onSurface }]}>
+          {label}
+        </Text>
+        {value && (
+          <Text
+            style={[
+              styles.settingValue,
+              { color: theme.colors.onSurfaceVariant },
+            ]}>
+            {value}
+          </Text>
+        )}
+      </View>
+      {rightElement || (
+        <Icon
+          name="chevron-right"
+          size={20}
+          color={theme.colors.onSurfaceVariant}
+        />
+      )}
+    </TouchableOpacity>
+  );
+
   return (
-    <SafeAreaView
-      style={[styles.container, {backgroundColor: theme.colors.background}]}>
+    <View
+      style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-        <Animated.View
-          entering={FadeInDown.duration(600)}
-          style={styles.header}>
-          <Surface
+        <Animated.View entering={FadeInDown.duration(600)}>
+          <View
             style={[
-              styles.avatarContainer,
-              {backgroundColor: theme.colors.primaryContainer},
-            ]}
-            elevation={0}>
-            <Avatar.Text
-              size={72}
-              label={(profile.name || 'MK').substring(0, 2).toUpperCase()}
-              style={styles.avatar}
-              labelStyle={{color: theme.colors.onPrimaryContainer}}
-            />
-          </Surface>
-          <Text
-            variant="headlineSmall"
-            style={[styles.name, {color: theme.colors.onBackground}]}>
-            {profile.name || 'Your Profile'}
-          </Text>
-          <Text
-            variant="bodyMedium"
-            style={[styles.email, {color: theme.colors.onSurfaceVariant}]}>
-            Health Enthusiast
-          </Text>
+              styles.headerContainer,
+              { backgroundColor: theme.colors.surface },
+            ]}>
+            <View style={styles.headerContent}>
+              <View style={styles.avatarContainer}>
+                <Avatar.Text
+                  size={80}
+                  label={(profile.name || 'MK').substring(0, 2).toUpperCase()}
+                  style={{ backgroundColor: COLORS.primary + '20' }}
+                  labelStyle={{ color: COLORS.primary, fontWeight: 'bold' }}
+                />
+                <View style={[styles.editBadge, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                  <Icon name="pencil" size={14} color={theme.colors.onSurface} />
+                </View>
+              </View>
+              <Text style={[styles.headerName, { color: theme.colors.onSurface }]}>
+                {profile.name || 'Your Profile'}
+              </Text>
+              <Text style={[styles.headerSubtitle, { color: theme.colors.onSurfaceVariant }]}>Health Enthusiast</Text>
+            </View>
+          </View>
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(100).duration(600)}>
-          <Card
-            style={[
-              styles.card,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.outlineVariant,
-              },
-            ]}
-            mode="elevated"
-            elevation={0}>
-            <Card.Content>
-              <Text
-                variant="titleMedium"
-                style={[styles.sectionTitle, {color: theme.colors.onSurface}]}>
-                Appearance
-              </Text>
-              <SegmentedButtons
-                value={themeMode}
-                onValueChange={val => setThemeMode(val as any)}
-                buttons={[
-                  {
-                    value: 'light',
-                    label: 'Light',
-                    icon: 'brightness-7',
-                    style: {backgroundColor: theme.colors.surface},
-                  },
-                  {
-                    value: 'system',
-                    label: 'System',
-                    icon: 'theme-light-dark',
-                    style: {backgroundColor: theme.colors.surface},
-                  },
-                  {
-                    value: 'dark',
-                    label: 'Dark',
-                    icon: 'brightness-4',
-                    style: {backgroundColor: theme.colors.surface},
-                  },
-                ]}
-                style={styles.segmented}
-                theme={{
-                  colors: {
-                    secondaryContainer: theme.colors.primaryContainer,
-                    onSecondaryContainer: theme.colors.onPrimaryContainer,
-                  },
-                }}
-              />
-
-              <Divider
-                style={[
-                  styles.divider,
-                  {backgroundColor: theme.colors.outlineVariant},
-                ]}
-              />
-
-              <Text
-                variant="titleMedium"
-                style={[styles.sectionTitle, {color: theme.colors.onSurface}]}>
-                Daily Goals
-              </Text>
-              <View style={styles.inputRow}>
-                <TextInput
-                  label="Steps"
-                  mode="outlined"
-                  value={goals.steps}
-                  onChangeText={text => setGoals({...goals, steps: text})}
-                  keyboardType="numeric"
-                  style={[styles.input, {flex: 1, marginRight: SPACING.sm}]}
-                  theme={{
-                    colors: {
-                      background: theme.colors.surface,
-                      outline: theme.colors.outline,
-                    },
-                  }}
-                />
-                <TextInput
-                  label="Calories (kcal)"
-                  mode="outlined"
-                  value={goals.calories}
-                  onChangeText={text => setGoals({...goals, calories: text})}
-                  keyboardType="numeric"
-                  style={[styles.input, {flex: 1}]}
-                  theme={{
-                    colors: {
-                      background: theme.colors.surface,
-                      outline: theme.colors.outline,
-                    },
-                  }}
+        <View style={styles.contentContainer}>
+          <Animated.View entering={FadeInDown.delay(100).duration(600)}>
+            <Text style={[styles.sectionHeader, { color: theme.colors.onSurface }]}>
+              Settings
+            </Text>
+            <Surface
+              style={[styles.sectionCard, { backgroundColor: theme.colors.surface }]}
+              elevation={1}>
+              <View style={styles.themeSelector}>
+                <View style={styles.settingIcon}>
+                  <Icon
+                    name="theme-light-dark"
+                    size={22}
+                    color={theme.colors.primary}
+                  />
+                </View>
+                <Text style={[styles.settingLabel, { flex: 1, color: theme.colors.onSurface }]}>
+                  Dark Mode
+                </Text>
+                <Switch
+                  value={isDarkMode}
+                  onValueChange={val => setThemeMode(val ? 'dark' : 'light')}
+                  color={theme.colors.primary}
                 />
               </View>
+            </Surface>
+          </Animated.View>
 
-              <Divider
-                style={[
-                  styles.divider,
-                  {backgroundColor: theme.colors.outlineVariant},
-                ]}
-              />
-
-              <Text
-                variant="titleMedium"
-                style={[styles.sectionTitle, {color: theme.colors.onSurface}]}>
-                Personal Info
-              </Text>
+          <Animated.View entering={FadeInDown.delay(200).duration(600)}>
+            <Text style={[styles.sectionHeader, { color: theme.colors.onSurface }]}>
+              Personal Info
+            </Text>
+            <Surface
+              style={[styles.sectionCard, { backgroundColor: theme.colors.surface }]}
+              elevation={1}>
               <TextInput
                 label="Name"
-                mode="outlined"
                 value={profile.name}
-                onChangeText={text => setProfile({...profile, name: text})}
+                onChangeText={text => setProfile({ ...profile, name: text })}
+                mode="flat"
                 style={styles.input}
-                theme={{
-                  colors: {
-                    background: theme.colors.surface,
-                    outline: theme.colors.outline,
-                  },
-                }}
+                underlineColor="transparent"
+                activeUnderlineColor={theme.colors.primary}
               />
-              <View style={styles.inputRow}>
-                <TextInput
-                  label="Age"
-                  mode="outlined"
-                  value={profile.age}
-                  onChangeText={text => setProfile({...profile, age: text})}
-                  keyboardType="numeric"
-                  style={[styles.input, {flex: 1, marginRight: SPACING.sm}]}
-                  theme={{
-                    colors: {
-                      background: theme.colors.surface,
-                      outline: theme.colors.outline,
-                    },
-                  }}
-                />
-                <TextInput
-                  label="Weight (kg)"
-                  mode="outlined"
-                  value={profile.weight}
-                  onChangeText={text => setProfile({...profile, weight: text})}
-                  keyboardType="numeric"
-                  style={[styles.input, {flex: 1}]}
-                  theme={{
-                    colors: {
-                      background: theme.colors.surface,
-                      outline: theme.colors.outline,
-                    },
-                  }}
-                />
-              </View>
-            </Card.Content>
-            <Card.Actions style={styles.cardActions}>
-              <Button
-                mode="contained"
-                onPress={handleSave}
-                loading={saving}
-                style={styles.saveBtn}
-                buttonColor={theme.colors.primary}
-                labelStyle={{color: theme.colors.onPrimary}}
-                contentStyle={{paddingVertical: 4}}>
-                Save Preferences
-              </Button>
-            </Card.Actions>
-          </Card>
-        </Animated.View>
+              <Divider />
+              <TextInput
+                label="Age"
+                value={profile.age}
+                onChangeText={text => setProfile({ ...profile, age: text })}
+                keyboardType="numeric"
+                mode="flat"
+                style={styles.input}
+                underlineColor="transparent"
+                activeUnderlineColor={theme.colors.primary}
+              />
+              <Divider />
+              <TextInput
+                label="Weight (kg)"
+                value={profile.weight}
+                onChangeText={text => setProfile({ ...profile, weight: text })}
+                keyboardType="numeric"
+                mode="flat"
+                style={styles.input}
+                underlineColor="transparent"
+                activeUnderlineColor={theme.colors.primary}
+              />
+              <Divider />
+              <TextInput
+                label="Height (cm)"
+                value={profile.height}
+                onChangeText={text => setProfile({ ...profile, height: text })}
+                keyboardType="numeric"
+                mode="flat"
+                style={styles.input}
+                underlineColor="transparent"
+                activeUnderlineColor={theme.colors.primary}
+              />
+            </Surface>
+          </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(200).duration(600)}>
-          <Button
-            mode="text"
-            onPress={handleResetData}
-            textColor={theme.colors.error}
-            style={styles.disconnectBtn}
-            icon="delete-forever">
-            Reset All Data
-          </Button>
-        </Animated.View>
+          <Animated.View entering={FadeInDown.delay(300).duration(600)}>
+            <Text style={[styles.sectionHeader, { color: theme.colors.onSurface }]}>
+              Daily Goals
+            </Text>
+            <Surface
+              style={[styles.sectionCard, { backgroundColor: theme.colors.surface }]}
+              elevation={1}>
+              <TextInput
+                label="Daily Steps Goal"
+                value={goals.steps}
+                onChangeText={text => setGoals({ ...goals, steps: text })}
+                keyboardType="numeric"
+                mode="flat"
+                style={styles.input}
+                underlineColor="transparent"
+                activeUnderlineColor={theme.colors.primary}
+                right={<TextInput.Icon icon="shoe-print" />}
+              />
+              <Divider />
+              <TextInput
+                label="Daily Calories Goal (kcal)"
+                value={goals.calories}
+                onChangeText={text => setGoals({ ...goals, calories: text })}
+                keyboardType="numeric"
+                mode="flat"
+                style={styles.input}
+                underlineColor="transparent"
+                activeUnderlineColor={theme.colors.primary}
+                right={<TextInput.Icon icon="fire" />}
+              />
+            </Surface>
+          </Animated.View>
 
-        <View style={styles.bottomSpacing} />
+          <Animated.View entering={FadeInDown.delay(400).duration(600)}>
+            <Button
+              mode="contained"
+              onPress={handleSave}
+              loading={saving}
+              style={styles.saveBtn}
+              contentStyle={{ height: 50 }}
+              labelStyle={{ fontSize: 16, fontWeight: 'bold' }}>
+              Save Changes
+            </Button>
+
+            <TouchableOpacity
+              onPress={handleResetData}
+              style={styles.resetBtn}>
+              <Text style={{ color: theme.colors.error, fontWeight: '600' }}>
+                Reset All Data
+              </Text>
+            </TouchableOpacity>
+          </Animated.View>
+        </View>
+        <View style={{ height: 100 }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  container: { flex: 1 },
+  scrollContent: { padding: 0 },
+  headerContainer: {
+    paddingTop: Platform.OS === 'ios' ? 60 : 80,
+    paddingBottom: 20,
+    paddingHorizontal: SPACING.lg,
   },
-  scrollContent: {
-    padding: SPACING.lg,
-    paddingTop: SPACING.md,
-  },
-  header: {
+  headerContent: {
     alignItems: 'center',
-    marginVertical: SPACING.xl,
   },
   avatarContainer: {
-    width: 88,
-    height: 88,
-    borderRadius: BORDER_RADIUS.full,
+    marginBottom: SPACING.md,
+    position: 'relative',
+  },
+  editBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: SPACING.md,
+    borderWidth: 1,
   },
-  avatar: {
-    backgroundColor: 'transparent',
-  },
-  name: {
+  headerName: {
+    fontSize: 24,
     fontWeight: '800',
-    marginBottom: SPACING.xs,
+    marginBottom: 4,
   },
-  email: {
+  headerSubtitle: {
+    fontSize: 14,
     fontWeight: '500',
   },
-  card: {
-    borderRadius: BORDER_RADIUS.xl,
-    borderWidth: 1,
-    paddingVertical: SPACING.sm,
+  contentContainer: {
+    padding: SPACING.lg,
   },
-  sectionTitle: {
+  sectionHeader: {
+    fontSize: 14,
     fontWeight: '700',
-    marginBottom: SPACING.md,
-    marginTop: SPACING.sm,
-  },
-  segmented: {
-    marginBottom: SPACING.xs,
-  },
-  divider: {
-    marginVertical: SPACING.lg,
-    height: 1,
-  },
-  inputRow: {
-    flexDirection: 'row',
     marginBottom: SPACING.sm,
+    marginTop: SPACING.md,
+    marginLeft: 4,
+    opacity: 0.7,
+    textTransform: 'uppercase',
+  },
+  sectionCard: {
+    borderRadius: BORDER_RADIUS.lg,
+    overflow: 'hidden',
+    marginBottom: SPACING.sm,
+  },
+  settingItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.md,
+  },
+  settingIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: SPACING.md,
+    backgroundColor: 'rgba(0,0,0,0.05)',
+  },
+  settingContent: {
+    flex: 1,
+  },
+  settingLabel: {
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  settingValue: {
+    fontSize: 12,
+    marginTop: 2,
   },
   input: {
-    marginBottom: SPACING.sm,
     backgroundColor: 'transparent',
+    height: 56,
   },
-  cardActions: {
+  themeSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
     padding: SPACING.md,
-    paddingTop: SPACING.sm,
   },
   saveBtn: {
-    flex: 1,
-    borderRadius: BORDER_RADIUS.md,
-  },
-  disconnectBtn: {
+    borderRadius: BORDER_RADIUS.full,
     marginTop: SPACING.lg,
-    alignSelf: 'center',
+    elevation: 4,
   },
-  bottomSpacing: {
-    height: SPACING.xxl,
+  resetBtn: {
+    alignItems: 'center',
+    padding: SPACING.md,
+    marginTop: SPACING.sm,
   },
 });
 

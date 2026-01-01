@@ -4,47 +4,14 @@ import {View, StyleSheet, Platform, Dimensions, Animated} from 'react-native';
 import {BottomNavigation} from 'react-native-paper';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
-import {createStackNavigator} from '@react-navigation/stack';
 import HomeScreen from '../screens/HomeScreen';
 import WorkoutScreen from '../screens/WorkoutScreen';
 import ProgressScreen from '../screens/ProgressScreen';
 import ProfileScreen from '../screens/ProfileScreen';
-import ExerciseScreen from '../screens/ExerciseScreen';
-import ExerciseDetailScreen from '../screens/ExerciseDetailScreen';
 import {COLORS, SPACING, BORDER_RADIUS} from '../theme';
 import {useAppTheme} from '../context/ThemeContext';
 
 const Tab = createBottomTabNavigator();
-const LearnStack = createStackNavigator();
-
-const LearnStackNavigator = () => {
-  const {isDarkMode} = useAppTheme();
-  const headerBackground = isDarkMode
-    ? COLORS.surfaceDark
-    : COLORS.surfaceLight;
-  const headerTintColor = isDarkMode ? '#fff' : '#0F172A';
-
-  return (
-    <LearnStack.Navigator>
-      <LearnStack.Screen
-        name="LearnMain"
-        component={ExerciseScreen}
-        options={{headerShown: false}}
-      />
-      <LearnStack.Screen
-        name="ExerciseDetail"
-        component={ExerciseDetailScreen}
-        options={{
-          title: 'Exercise Details',
-          headerBackTitle: 'Back',
-          headerStyle: {backgroundColor: headerBackground},
-          headerTintColor: headerTintColor,
-          headerTitleStyle: {fontWeight: '600'},
-        }}
-      />
-    </LearnStack.Navigator>
-  );
-};
 
 const AppNavigator = () => {
   const {isDarkMode} = useAppTheme();
@@ -66,9 +33,6 @@ const AppNavigator = () => {
           } else if (route.name === 'Workouts') {
             focusedIcon = 'run';
             unfocusedIcon = 'run-fast';
-          } else if (route.name === 'Learn') {
-            focusedIcon = 'book-open-variant';
-            unfocusedIcon = 'book-open-blank-variant';
           } else if (route.name === 'Progress') {
             focusedIcon = 'chart-box';
             unfocusedIcon = 'chart-box-outline';
@@ -104,14 +68,21 @@ const AppNavigator = () => {
               />
             )}
             style={{
-              backgroundColor: backgroundColor,
-              borderTopLeftRadius: 20,
-              borderTopRightRadius: 20,
-              elevation: 20,
+              backgroundColor: isDarkMode ? 'rgba(26, 26, 46, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+              position: 'absolute',
+              bottom: 25,
+              left: 20,
+              right: 20,
+              borderRadius: 35,
+              height: 80,
+              elevation: 0,
               shadowColor: '#000',
-              shadowOffset: {width: 0, height: -4},
-              shadowOpacity: isDarkMode ? 0.3 : 0.08,
-              shadowRadius: 12,
+              shadowOffset: {width: 0, height: 10},
+              shadowOpacity: isDarkMode ? 0.4 : 0.15,
+              shadowRadius: 20,
+              borderTopWidth: 0,
+              paddingBottom: 0,
+              overflow: 'hidden',
             }}
             activeColor={COLORS.primary}
             inactiveColor={
@@ -126,7 +97,6 @@ const AppNavigator = () => {
       }}>
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Workouts" component={WorkoutScreen} />
-      <Tab.Screen name="Learn" component={LearnStackNavigator} />
       <Tab.Screen name="Progress" component={ProgressScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
