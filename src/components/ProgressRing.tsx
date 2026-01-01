@@ -1,6 +1,6 @@
 import React, {useEffect, useRef} from 'react';
 import {View, Text, StyleSheet, Animated, Easing} from 'react-native';
-import Svg, {Circle} from 'react-native-svg';
+import Svg, {Circle, Defs, LinearGradient, Stop} from 'react-native-svg';
 import {useAppTheme} from '../context/ThemeContext';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -79,6 +79,17 @@ const ProgressRing: React.FC<ProgressRingProps> = ({
     <View style={[styles.container, {width: size, height: size}]}>
       <Animated.View style={{transform: [{scale: pulseAnim}]}}>
         <Svg width={size} height={size}>
+          <Defs>
+            <LinearGradient
+              id="progressGradient"
+              x1="0%"
+              y1="0%"
+              x2="100%"
+              y2="100%">
+              <Stop offset="0%" stopColor={color} stopOpacity={0.8} />
+              <Stop offset="100%" stopColor={color} stopOpacity={1} />
+            </LinearGradient>
+          </Defs>
           <Circle
             cx={size / 2}
             cy={size / 2}
@@ -91,7 +102,7 @@ const ProgressRing: React.FC<ProgressRingProps> = ({
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke={color}
+            stroke="url(#progressGradient)"
             strokeWidth={strokeWidth}
             fill="transparent"
             strokeDasharray={circumference}

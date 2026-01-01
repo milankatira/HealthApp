@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {View, Dimensions, StyleSheet} from 'react-native';
+import Shimmer from './Shimmer';
 import {Text, useTheme} from 'react-native-paper';
 import Svg, {Rect, Text as SvgText} from 'react-native-svg';
 import Animated, {
@@ -25,16 +26,19 @@ const WeeklyProgressChart = () => {
   const {isDarkMode} = useAppTheme();
   const [weeklyData, setWeeklyData] = useState<DailyStepData[]>([]);
   const [maxSteps, setMaxSteps] = useState(1);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     loadData();
   }, []);
 
   const loadData = async () => {
+    setLoading(true);
     const data = await stepCounter.getWeeklySteps();
     setWeeklyData(data);
     const max = Math.max(...data.map(d => d.steps), 10000);
     setMaxSteps(max);
+    setLoading(false);
   };
 
   const getBarColor = (steps: number, isToday: boolean) => {
@@ -148,16 +152,29 @@ const WeeklyProgressChart = () => {
       </View>
 
       <View style={styles.chartContainer}>
-        <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
-          {weeklyData.map((data, index) => (
-            <Bar
-              key={index}
-              steps={data.steps}
-              index={index}
-              date={data.date}
-            />
-          ))}
-        </Svg>
+        {loading ? (
+          <View style={styles.shimmerContainer}>
+            {Array.from({length: 7}).map((_, index) => (
+              <Shimmer
+                key={index}
+                width={BAR_WIDTH}
+                height={CHART_HEIGHT - 50}
+                style={{marginHorizontal: 6, borderRadius: BAR_WIDTH / 2}}
+              />
+            ))}
+          </View>
+        ) : (
+          <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
+            {weeklyData.map((data, index) => (
+              <Bar
+                key={index}
+                steps={data.steps}
+                index={index}
+                date={data.date}
+              />
+            ))}
+          </Svg>
+        )}
       </View>
 
       <View style={styles.statsRow}>
@@ -247,6 +264,11 @@ const styles = StyleSheet.create({
   chartContainer: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  shimmerContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    height: CHART_HEIGHT,
   },
   statsRow: {
     flexDirection: 'row',

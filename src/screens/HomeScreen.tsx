@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import {Text, useTheme, Surface} from 'react-native-paper';
 import Animated, {FadeInDown} from 'react-native-reanimated';
+import LinearGradient from 'react-native-linear-gradient';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
 import ProgressRing from '../components/ProgressRing';
@@ -216,166 +217,183 @@ const HomeScreen = () => {
         <Animated.View
           entering={FadeInDown.delay(100).duration(600)}
           style={styles.mainCard}>
-          <Surface
-            style={[
-              styles.progressCard,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.outlineVariant,
-              },
-            ]}
-            elevation={0}>
-            <View style={styles.progressHeader}>
-              <View style={styles.progressTitleRow}>
-                <MaterialCommunityIcons
-                  name="foot-print"
-                  size={20}
-                  color={theme.colors.primary}
-                />
+          <LinearGradient
+            colors={
+              isDarkMode
+                ? ['rgba(18, 18, 26, 0.95)', 'rgba(26, 26, 38, 0.95)']
+                : ['rgba(255, 255, 255, 0.95)', 'rgba(248, 250, 252, 0.95)']
+            }
+            style={styles.progressCard}>
+            <Surface
+              style={[
+                styles.progressCardInner,
+                {
+                  backgroundColor: 'transparent',
+                  borderColor: theme.colors.outlineVariant,
+                },
+              ]}
+              elevation={0}>
+              <View style={styles.progressHeader}>
+                <View style={styles.progressTitleRow}>
+                  <MaterialCommunityIcons
+                    name="foot-print"
+                    size={20}
+                    color={theme.colors.primary}
+                  />
+                  <Text
+                    variant="titleSmall"
+                    style={[
+                      styles.progressTitle,
+                      {color: theme.colors.onSurface},
+                    ]}>
+                    Today's Progress
+                  </Text>
+                </View>
                 <Text
-                  variant="titleSmall"
+                  variant="bodySmall"
                   style={[
-                    styles.progressTitle,
-                    {color: theme.colors.onSurface},
+                    styles.goalText,
+                    {color: theme.colors.onSurfaceVariant},
                   ]}>
-                  Today's Progress
+                  Goal: {goals.steps.toLocaleString()} steps
                 </Text>
               </View>
-              <Text
-                variant="bodySmall"
-                style={[
-                  styles.goalText,
-                  {color: theme.colors.onSurfaceVariant},
-                ]}>
-                Goal: {goals.steps.toLocaleString()} steps
-              </Text>
-            </View>
 
-            <View style={styles.ringContainer}>
-              <ProgressRing
-                progress={stepProgress}
-                size={180}
-                strokeWidth={14}
-                color={theme.colors.primary}
-                backgroundColor={
-                  isDarkMode
-                    ? 'rgba(20, 184, 166, 0.15)'
-                    : 'rgba(20, 184, 166, 0.1)'
-                }
-                label="Steps"
-                value={dailySteps.toLocaleString()}
-              />
-            </View>
-
-            <View style={styles.statsRow}>
-              <View style={styles.statItem}>
-                <View
-                  style={[
-                    styles.statIconBg,
-                    {
-                      backgroundColor: isDarkMode
-                        ? 'rgba(244, 63, 94, 0.15)'
-                        : '#FFE4E6',
-                    },
-                  ]}>
-                  <MaterialCommunityIcons
-                    name="fire"
-                    size={18}
-                    color="#F43F5E"
-                  />
-                </View>
-                <View style={styles.statContent}>
-                  <Text
-                    style={[styles.statValue, {color: theme.colors.onSurface}]}>
-                    {dailyCalories.toFixed(0)}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.statLabel,
-                      {color: theme.colors.onSurfaceVariant},
-                    ]}>
-                    kcal
-                  </Text>
-                </View>
+              <View style={styles.ringContainer}>
+                <ProgressRing
+                  progress={stepProgress}
+                  size={180}
+                  strokeWidth={14}
+                  color={theme.colors.primary}
+                  backgroundColor={
+                    isDarkMode
+                      ? 'rgba(20, 184, 166, 0.15)'
+                      : 'rgba(20, 184, 166, 0.1)'
+                  }
+                  label="Steps"
+                  value={dailySteps.toLocaleString()}
+                />
               </View>
 
-              <View
-                style={[
-                  styles.statDivider,
-                  {backgroundColor: theme.colors.outlineVariant},
-                ]}
-              />
+              <View style={styles.statsRow}>
+                <View style={styles.statItem}>
+                  <View
+                    style={[
+                      styles.statIconBg,
+                      {
+                        backgroundColor: isDarkMode
+                          ? 'rgba(244, 63, 94, 0.15)'
+                          : '#FFE4E6',
+                      },
+                    ]}>
+                    <MaterialCommunityIcons
+                      name="fire"
+                      size={18}
+                      color="#F43F5E"
+                    />
+                  </View>
+                  <View style={styles.statContent}>
+                    <Text
+                      style={[
+                        styles.statValue,
+                        {color: theme.colors.onSurface},
+                      ]}>
+                      {dailyCalories.toFixed(0)}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.statLabel,
+                        {color: theme.colors.onSurfaceVariant},
+                      ]}>
+                      kcal
+                    </Text>
+                  </View>
+                </View>
 
-              <View style={styles.statItem}>
                 <View
                   style={[
-                    styles.statIconBg,
-                    {
-                      backgroundColor: isDarkMode
-                        ? 'rgba(139, 92, 246, 0.15)'
-                        : '#EDE9FE',
-                    },
-                  ]}>
-                  <MaterialCommunityIcons
-                    name="map-marker-distance"
-                    size={18}
-                    color={COLORS.secondary}
-                  />
-                </View>
-                <View style={styles.statContent}>
-                  <Text
-                    style={[styles.statValue, {color: theme.colors.onSurface}]}>
-                    {(dailyDistance / 1000).toFixed(2)}
-                  </Text>
-                  <Text
+                    styles.statDivider,
+                    {backgroundColor: theme.colors.outlineVariant},
+                  ]}
+                />
+
+                <View style={styles.statItem}>
+                  <View
                     style={[
-                      styles.statLabel,
-                      {color: theme.colors.onSurfaceVariant},
+                      styles.statIconBg,
+                      {
+                        backgroundColor: isDarkMode
+                          ? 'rgba(139, 92, 246, 0.15)'
+                          : '#EDE9FE',
+                      },
                     ]}>
-                    km
-                  </Text>
+                    <MaterialCommunityIcons
+                      name="map-marker-distance"
+                      size={18}
+                      color={COLORS.secondary}
+                    />
+                  </View>
+                  <View style={styles.statContent}>
+                    <Text
+                      style={[
+                        styles.statValue,
+                        {color: theme.colors.onSurface},
+                      ]}>
+                      {(dailyDistance / 1000).toFixed(2)}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.statLabel,
+                        {color: theme.colors.onSurfaceVariant},
+                      ]}>
+                      km
+                    </Text>
+                  </View>
                 </View>
-              </View>
 
-              <View
-                style={[
-                  styles.statDivider,
-                  {backgroundColor: theme.colors.outlineVariant},
-                ]}
-              />
-
-              <View style={styles.statItem}>
                 <View
                   style={[
-                    styles.statIconBg,
-                    {
-                      backgroundColor: isDarkMode
-                        ? 'rgba(34, 197, 94, 0.15)'
-                        : '#DCFCE7',
-                    },
-                  ]}>
-                  <MaterialCommunityIcons
-                    name="clock-outline"
-                    size={18}
-                    color={COLORS.success}
-                  />
-                </View>
-                <View style={styles.statContent}>
-                  <Text
-                    style={[styles.statValue, {color: theme.colors.onSurface}]}>
-                    {activeMinutes}
-                  </Text>
-                  <Text
+                    styles.statDivider,
+                    {backgroundColor: theme.colors.outlineVariant},
+                  ]}
+                />
+
+                <View style={styles.statItem}>
+                  <View
                     style={[
-                      styles.statLabel,
-                      {color: theme.colors.onSurfaceVariant},
+                      styles.statIconBg,
+                      {
+                        backgroundColor: isDarkMode
+                          ? 'rgba(34, 197, 94, 0.15)'
+                          : '#DCFCE7',
+                      },
                     ]}>
-                    min
-                  </Text>
+                    <MaterialCommunityIcons
+                      name="clock-outline"
+                      size={18}
+                      color={COLORS.success}
+                    />
+                  </View>
+                  <View style={styles.statContent}>
+                    <Text
+                      style={[
+                        styles.statValue,
+                        {color: theme.colors.onSurface},
+                      ]}>
+                      {activeMinutes}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.statLabel,
+                        {color: theme.colors.onSurfaceVariant},
+                      ]}>
+                      min
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
-          </Surface>
+            </Surface>
+          </LinearGradient>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(200).duration(600)}>
@@ -540,6 +558,10 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
   },
   progressCard: {
+    borderRadius: BORDER_RADIUS.xl,
+    padding: 1,
+  },
+  progressCardInner: {
     borderRadius: BORDER_RADIUS.xl,
     padding: SPACING.lg,
     borderWidth: 1,
