@@ -1,6 +1,7 @@
-import React from 'react';
+import React, {useRef, useEffect} from 'react';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import {View, StyleSheet, Platform, Dimensions} from 'react-native';
+import {View, StyleSheet, Platform, Dimensions, Animated} from 'react-native';
+import {BottomNavigation} from 'react-native-paper';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
 import {createStackNavigator} from '@react-navigation/stack';
@@ -52,64 +53,77 @@ const AppNavigator = () => {
 
   return (
     <Tab.Navigator
-      screenOptions={({route}) => ({
+      screenOptions={{
         headerShown: false,
-        tabBarIcon: ({color, size, focused}) => {
-          let iconName = 'home';
-          if (route.name === 'Home')
-            iconName = focused ? 'home' : 'home-outline';
-          else if (route.name === 'Workouts')
-            iconName = focused ? 'run' : 'run-fast';
-          else if (route.name === 'Learn')
-            iconName = focused
-              ? 'book-open-variant'
-              : 'book-open-blank-variant';
-          else if (route.name === 'Progress')
-            iconName = focused ? 'chart-box' : 'chart-box-outline';
-          else if (route.name === 'Profile')
-            iconName = focused ? 'account' : 'account-outline';
-
-          return (
-            <View style={styles.iconContainer}>
+      }}
+      tabBar={props => {
+        const routes = props.state.routes.map(route => {
+          let focusedIcon = 'home',
+            unfocusedIcon = 'home-outline';
+          if (route.name === 'Home') {
+            focusedIcon = 'home';
+            unfocusedIcon = 'home-outline';
+          } else if (route.name === 'Workouts') {
+            focusedIcon = 'run';
+            unfocusedIcon = 'run-fast';
+          } else if (route.name === 'Learn') {
+            focusedIcon = 'book-open-variant';
+            unfocusedIcon = 'book-open-blank-variant';
+          } else if (route.name === 'Progress') {
+            focusedIcon = 'chart-box';
+            unfocusedIcon = 'chart-box-outline';
+          } else if (route.name === 'Profile') {
+            focusedIcon = 'account';
+            unfocusedIcon = 'account-outline';
+          }
+          return {
+            key: route.key,
+            title: route.name,
+            focusedIcon,
+            unfocusedIcon,
+          };
+        });
+        return (
+          <BottomNavigation.Bar
+            navigationState={{index: props.state.index, routes}}
+            onTabPress={({route}) => {
+              const event = props.navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (!event.defaultPrevented) {
+                props.navigation.navigate(route.title);
+              }
+            }}
+            renderIcon={({route, focused, color}) => (
               <MaterialCommunityIcons
-                name={iconName}
-                size={size}
+                name={focused ? route.focusedIcon : route.unfocusedIcon}
+                size={24}
                 color={color}
               />
-              {focused && (
-                <View
-                  style={[
-                    styles.activeIndicator,
-                    {backgroundColor: COLORS.primary},
-                  ]}
-                />
-              )}
-            </View>
-          );
-        },
-        tabBarStyle: {
-          backgroundColor: backgroundColor,
-          borderTopWidth: 1,
-          borderTopColor: borderColor,
-          elevation: 20,
-          height: Platform.OS === 'ios' ? 88 : 72,
-          paddingBottom: Platform.OS === 'ios' ? 28 : 8,
-          paddingTop: 8,
-          shadowColor: '#000',
-          shadowOffset: {width: 0, height: -4},
-          shadowOpacity: isDarkMode ? 0.3 : 0.08,
-          shadowRadius: 12,
-        },
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: isDarkMode
-          ? 'rgba(255, 255, 255, 0.4)'
-          : 'rgba(0, 0, 0, 0.4)',
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-          marginTop: 4,
-        },
-      })}>
+            )}
+            style={{
+              backgroundColor: backgroundColor,
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              elevation: 20,
+              shadowColor: '#000',
+              shadowOffset: {width: 0, height: -4},
+              shadowOpacity: isDarkMode ? 0.3 : 0.08,
+              shadowRadius: 12,
+            }}
+            activeColor={COLORS.primary}
+            inactiveColor={
+              isDarkMode ? 'rgba(255, 255, 255, 0.4)' : 'rgba(0, 0, 0, 0.4)'
+            }
+            getAccessibilityLabel={({route}) => route.title}
+            getTestID={({route}) => route.title}
+            shifting={true}
+            labeled={true}
+          />
+        );
+      }}>
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Workouts" component={WorkoutScreen} />
       <Tab.Screen name="Learn" component={LearnStackNavigator} />
