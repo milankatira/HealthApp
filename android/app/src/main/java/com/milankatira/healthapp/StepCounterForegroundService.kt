@@ -1,4 +1,4 @@
-package com.milankatia.healthapp
+package com.milankatira.healthapp
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

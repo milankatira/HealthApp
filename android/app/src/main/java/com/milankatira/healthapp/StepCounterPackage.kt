@@ -1,4 +1,4 @@
-package com.milankatia.healthapp
+package com.milankatira.healthapp
 
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule

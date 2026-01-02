@@ -1,4 +1,4 @@
-package com.milankatia.healthapp
+package com.milankatira.healthapp
 
 import android.content.Intent
 import android.os.Build

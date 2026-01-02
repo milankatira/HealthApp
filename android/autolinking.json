@@ -756,8 +756,8 @@
     "android": {
       "sourceDir": "/Users/milankatia/Desktop/personal/HealthApp/android",
       "appName": "app",
-      "packageName": "com.milankatia.healthapp",
-      "applicationId": "com.milankatia.healthapp",
+      "packageName": "com.milankatira.healthapp",
+      "applicationId": "com.milankatira.healthapp",
       "mainActivity": ".MainActivity",
       "assets": []
     }

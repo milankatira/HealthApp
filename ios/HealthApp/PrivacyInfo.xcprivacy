@@ -34,10 +34,10 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeHealth</string>
-			<key>NSPrivacyCollectedDataTypePurpose</key>
-			<string>Tracks steps, distance, calories, and activity for fitness monitoring</string>
 			<key>NSPrivacyCollectedDataTypePrimary</key>
 			<true/>
+			<key>NSPrivacyCollectedDataTypePurpose</key>
+			<string>Tracks steps, distance, calories, and activity for fitness monitoring</string>
 		</dict>
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
