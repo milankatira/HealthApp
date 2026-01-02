@@ -298,11 +298,14 @@ class StepCounterForegroundService : Service() {
             savedBootSteps = totalStepsSinceBoot
             lastMilestoneNotified = 0
             initialSensorValue = totalStepsSinceBoot
+            todayActiveTimeMs = 0L
+            lastStepDetectorTimestamp = 0L
             prefs.edit()
                 .putString("lastResetDate", today)
                 .putInt("bootSteps", totalStepsSinceBoot)
                 .putInt("todaySteps", 0)
                 .putInt("lastMilestone", 0)
+                .putLong("todayActiveMs", 0L)
                 .apply()
         }
 
@@ -441,6 +444,7 @@ class StepCounterForegroundService : Service() {
             while (isActive && isRunning) {
                 delay(30000) // Save every 30 seconds
                 if (isRunning) {
+                    checkDayRollover()
                     saveTodaySteps()
                     if (!isServiceRunning()) {
                         restartSelf()
@@ -448,6 +452,29 @@ class StepCounterForegroundService : Service() {
                 }
             }
         }
+    }
+
+    private fun checkDayRollover() {
+        try {
+            val prefs = getSharedPreferences("StepCounterPrefs", Context.MODE_PRIVATE)
+            val today = getTodayDateString()
+            val savedDate = prefs.getString("lastResetDate", "") ?: ""
+            if (savedDate != today) {
+                Log.d(TAG, "Daily rollover detected (periodic check). Resetting counters.")
+                currentTodaySteps = 0
+                todayActiveTimeMs = 0L
+                lastStepDetectorTimestamp = 0L
+                lastMilestoneNotified = 0
+                prefs.edit()
+                    .putString("lastResetDate", today)
+                    .putInt("todaySteps", 0)
+                    .putInt("lastMilestone", 0)
+                    .putLong("todayActiveMs", 0L)
+                    .apply()
+                updateNotification(currentTodaySteps)
+                sendStepUpdateToReact(currentTodaySteps)
+            }
+        } catch (_: Exception) { }
     }
 
     private fun restartSelf() {
