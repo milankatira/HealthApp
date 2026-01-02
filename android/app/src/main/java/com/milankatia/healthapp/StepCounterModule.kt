@@ -11,6 +11,7 @@ import android.content.Intent
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.util.Log
+import java.util.Locale
 
 class StepCounterModule(reactApplicationContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactApplicationContext) {
     companion object {
@@ -39,7 +40,6 @@ class StepCounterModule(reactApplicationContext: ReactApplicationContext) : Reac
 
         val today = getTodayDateString()
         if (lastResetDate != today) {
-            // New day - reset everything
             todaySteps = 0
             bootStepsOnStart = -1
             lastResetDate = today
@@ -60,6 +60,7 @@ class StepCounterModule(reactApplicationContext: ReactApplicationContext) : Reac
     @ReactMethod
     fun startStepCounting() {
         Log.d(TAG, "startStepCounting called")
+        Log.d(TAG, "Step sensor available: ${stepCounterSensor != null}")
 
         if (stepCounterSensor == null) {
             Log.w(TAG, "No STEP_COUNTER sensor available!")
@@ -67,12 +68,16 @@ class StepCounterModule(reactApplicationContext: ReactApplicationContext) : Reac
             return
         }
 
-        // Start foreground service for real background tracking
         val intent = Intent(reactApplicationContext, StepCounterForegroundService::class.java).apply {
             action = StepCounterForegroundService.ACTION_START
         }
-        reactApplicationContext.startForegroundService(intent)
-        Log.d(TAG, "Foreground service started")
+        Log.d(TAG, "Starting foreground service")
+        try {
+            reactApplicationContext.startForegroundService(intent)
+            Log.d(TAG, "Foreground service started successfully")
+        } catch (e: Exception) {
+            Log.e(TAG, "Error starting foreground service: ${e.message}")
+        }
     }
 
     @ReactMethod
@@ -100,6 +105,76 @@ class StepCounterModule(reactApplicationContext: ReactApplicationContext) : Reac
         promise.resolve(params)
     }
 
+    @ReactMethod
+    fun getCurrentSteps(promise: Promise) {
+        try {
+            val today = getTodayDateString()
+            val prefs = reactApplicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val savedDate = prefs.getString("lastResetDate", "") ?: ""
+            val savedBootSteps = prefs.getInt("bootSteps", -1)
+
+            if (savedDate == today && savedBootSteps != -1) {
+                val todaySteps = prefs.getInt("todaySteps", 0)
+                promise.resolve(todaySteps)
+            } else {
+                promise.resolve(0)
+            }
+        } catch (e: Exception) {
+            promise.reject("ERROR", "Failed to get steps", e)
+        }
+    }
+
+    @ReactMethod
+    fun startBackgroundService() {
+        val intent = Intent(reactApplicationContext, StepCounterForegroundService::class.java).apply {
+            action = StepCounterForegroundService.ACTION_START
+        }
+        reactApplicationContext.startForegroundService(intent)
+    }
+
+    @ReactMethod
+    fun stopBackgroundService() {
+        val intent = Intent(reactApplicationContext, StepCounterForegroundService::class.java).apply {
+            action = StepCounterForegroundService.ACTION_STOP
+        }
+        reactApplicationContext.startService(intent)
+    }
+
+    @ReactMethod
+    fun isServiceRunning(promise: Promise) {
+        promise.resolve(StepCounterForegroundService.isServiceRunning())
+    }
+
+    @ReactMethod
+    fun requestBackgroundPermissions(promise: Promise) {
+        promise.resolve(true)
+    }
+
+    @ReactMethod
+    fun refreshNotification() {
+        try {
+            val intent = Intent(reactApplicationContext, StepCounterForegroundService::class.java).apply {
+                action = StepCounterForegroundService.ACTION_REFRESH
+            }
+            reactApplicationContext.startService(intent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error refreshing notification: ${e.message}")
+        }
+    }
+
+    @ReactMethod
+    fun onMilestoneReached(steps: Int) {
+        try {
+            val intent = Intent(reactApplicationContext, StepCounterForegroundService::class.java).apply {
+                action = StepCounterForegroundService.ACTION_MILESTONE
+                putExtra("milestone_steps", steps)
+            }
+            reactApplicationContext.startService(intent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error handling milestone: ${e.message}")
+        }
+    }
+
     override fun getName(): String = "StepCounterModule"
 
     private fun sendSensorStatus(status: String, message: String, accuracy: String) {
@@ -119,7 +194,7 @@ class StepCounterModule(reactApplicationContext: ReactApplicationContext) : Reac
 
     private fun getTodayDateString(): String {
         val calendar = java.util.Calendar.getInstance()
-        return String.format("%04d-%02d-%02d",
+        return String.format(Locale.US, "%04d-%02d-%02d",
             calendar.get(java.util.Calendar.YEAR),
             calendar.get(java.util.Calendar.MONTH) + 1,
             calendar.get(java.util.Calendar.DAY_OF_MONTH))

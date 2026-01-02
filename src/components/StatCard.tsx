@@ -1,6 +1,6 @@
 import React from 'react';
-import { Text, StyleSheet, View, ViewStyle } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import { StyleSheet, View, ViewStyle } from 'react-native';
+import { Text, Surface, useTheme } from 'react-native-paper';
 
 interface StatCardProps {
     title: string;
@@ -12,59 +12,66 @@ interface StatCardProps {
 }
 
 const StatCard: React.FC<StatCardProps> = ({ title, value, unit, colors, emoji, style }) => {
+    const theme = useTheme();
+    const primaryColor = colors[0];
+
     return (
-        <LinearGradient colors={colors} style={[styles.card, style]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+        <Surface style={[styles.card, { backgroundColor: theme.colors.surface }, style]} elevation={2}>
             <View style={styles.header}>
-                <Text style={styles.emoji}>{emoji}</Text>
-                <Text style={styles.title}>{title}</Text>
+                <View style={[styles.emojiContainer, { backgroundColor: primaryColor + '15' }]}>
+                    <Text style={styles.emoji}>{emoji}</Text>
+                </View>
+                <Text style={[styles.title, { color: theme.colors.onSurfaceVariant }]}>{title}</Text>
             </View>
             <View style={styles.valueContainer}>
-                <Text style={styles.value}>{value}</Text>
-                <Text style={styles.unit}>{unit}</Text>
+                <Text style={[styles.value, { color: theme.colors.onSurface }]}>{value}</Text>
+                <Text style={[styles.unit, { color: theme.colors.onSurfaceVariant }]}>{unit}</Text>
             </View>
-        </LinearGradient>
+        </Surface>
     );
 };
 
 const styles = StyleSheet.create({
     card: {
-        padding: 20,
-        borderRadius: 20,
+        padding: 16,
+        borderRadius: 24,
         width: '48%',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 8,
         marginBottom: 16,
     },
     header: {
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: 'column',
+        alignItems: 'flex-start',
         marginBottom: 12,
     },
+    emojiContainer: {
+        width: 36,
+        height: 36,
+        borderRadius: 12,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
     emoji: {
-        fontSize: 20,
-        marginRight: 8,
+        fontSize: 18,
     },
     title: {
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: '600',
-        color: 'rgba(255, 255, 255, 0.8)',
+        marginBottom: 4,
     },
     valueContainer: {
         flexDirection: 'row',
         alignItems: 'baseline',
     },
     value: {
-        fontSize: 28,
-        fontWeight: 'bold',
-        color: '#FFFFFF',
+        fontSize: 22,
+        fontWeight: '800',
+        letterSpacing: -0.5,
     },
     unit: {
-        fontSize: 12,
-        color: 'rgba(255, 255, 255, 0.7)',
+        fontSize: 11,
         marginLeft: 4,
+        fontWeight: '600',
     },
 });
 

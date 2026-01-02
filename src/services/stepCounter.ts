@@ -41,7 +41,6 @@ class StepCounterService {
           },
         );
 
-        // Also request notification permission for Android 13+
         if (parseInt(Platform.Version.toString()) >= 33) {
           const notificationGranted = await PermissionsAndroid.request(
             PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
@@ -65,7 +64,6 @@ class StepCounterService {
 
         return granted === PermissionsAndroid.RESULTS.GRANTED;
       } catch (err) {
-        console.error('Permission request error:', err);
         return false;
       }
     }
@@ -77,8 +75,6 @@ class StepCounterService {
       return;
     }
 
-    console.log('StepCounterService: Initializing...');
-
     const hasPermission = await this.requestPermissions();
     if (!hasPermission) {
       Alert.alert(
@@ -89,7 +85,6 @@ class StepCounterService {
       return;
     }
 
-    // Check sensor availability FIRST before starting service
     if (
       Platform.OS === 'android' &&
       StepCounterModule &&
@@ -97,35 +92,26 @@ class StepCounterService {
     ) {
       try {
         const sensorInfo = await StepCounterModule.checkSensorAvailability();
-        console.log('Sensor info:', sensorInfo);
 
         if (sensorInfo.sensorType === 'none') {
           Alert.alert(
-            '⚠️ Sensors Not Supported',
+            'Sensors Not Supported',
             'Your device does not have step counting sensors. This feature requires hardware sensor support.',
             [{text: 'OK'}],
           );
           return;
         }
-      } catch (error) {
-        console.error('Error checking sensor availability:', error);
-      }
+      } catch (error) {}
     }
 
-    // Load today's saved steps
     await this.loadTodayData();
 
-    // Listen for step count updates from foreground service
     DeviceEventEmitter.addListener('stepCountUpdate', (event: any) => {
       this.handleStepUpdate(event);
     });
 
-    // Listen for service status updates
-    DeviceEventEmitter.addListener('serviceStatusUpdate', (event: any) => {
-      console.log('Service status:', event.status);
-    });
+    DeviceEventEmitter.addListener('serviceStatusUpdate', (event: any) => {});
 
-    // Start foreground service for real tracking
     this.startForegroundService();
 
     this.initialized = true;
@@ -139,9 +125,7 @@ class StepCounterService {
     ) {
       try {
         StepCounterModule.startStepCounting();
-        console.log('Foreground service started - REAL step tracking active');
       } catch (error) {
-        console.error('Error starting foreground service:', error);
         Alert.alert(
           'Error',
           'Could not start step tracking service. Please restart the app.',
@@ -164,14 +148,12 @@ class StepCounterService {
       if (storedData) {
         const data: DailyStepData = JSON.parse(storedData);
         this.currentSteps = data.steps;
-        this.lastMilestoneNotified = data.steps - (data.steps % 1000); // Track last milestone
-        console.log('Loaded today steps:', this.currentSteps);
+        this.lastMilestoneNotified = data.steps - (data.steps % 1000);
       } else {
         this.currentSteps = 0;
         this.lastMilestoneNotified = 0;
       }
     } catch (error) {
-      console.error('Error loading step data:', error);
       this.currentSteps = 0;
     }
   }
@@ -193,19 +175,15 @@ class StepCounterService {
 
       await AsyncStorage.setItem(`@steps_${today}`, JSON.stringify(dailyData));
 
-      // Notify listeners
       if (this.stepCountListener) {
         this.stepCountListener(dailyData);
       }
-    } catch (error) {
-      console.error('Error saving step data:', error);
-    }
+    } catch (error) {}
   }
 
   private async handleStepUpdate(event: any): Promise<void> {
     const newSteps = event.steps;
 
-    // Only process if steps increased
     if (newSteps <= this.currentSteps) {
       return;
     }
@@ -213,16 +191,8 @@ class StepCounterService {
     const previousSteps = this.currentSteps;
     this.currentSteps = newSteps;
 
-    console.log(
-      `Steps update: ${previousSteps} → ${this.currentSteps} (+${
-        newSteps - previousSteps
-      })`,
-    );
-
-    // Save data
     await this.saveStepData(this.currentSteps);
 
-    // Check for milestone notifications
     await this.checkMilestones();
   }
 
@@ -237,7 +207,6 @@ class StepCounterService {
         this.lastMilestoneNotified < milestone
       ) {
         this.lastMilestoneNotified = milestone;
-        console.log(`🎯 MILESTONE: ${milestone} steps reached!`);
         await notificationService.triggerMilestoneNotification(
           this.currentSteps,
         );
@@ -250,7 +219,6 @@ class StepCounterService {
     try {
       const profile = await getUserProfile();
       const weight = profile.weight || 70;
-      // Real calorie calculation: ~0.04 kcal per step for average person
       return Math.round(steps * 0.04 * 10) / 10;
     } catch (error) {
       return Math.round(steps * 0.04 * 10) / 10;
@@ -258,8 +226,6 @@ class StepCounterService {
   }
 
   stopTracking(): void {
-    console.log('StepCounterService: stopTracking()');
-
     if (
       Platform.OS === 'android' &&
       StepCounterModule &&
@@ -267,9 +233,7 @@ class StepCounterService {
     ) {
       try {
         StepCounterModule.stopStepCounting();
-      } catch (error) {
-        console.error('Error stopping step counter:', error);
-      }
+      } catch (error) {}
     }
 
     DeviceEventEmitter.removeAllListeners('stepCountUpdate');
@@ -290,7 +254,6 @@ class StepCounterService {
       const data = await AsyncStorage.getItem(`@steps_${date}`);
       return data ? JSON.parse(data) : null;
     } catch (error) {
-      console.error('Error getting daily steps:', error);
       return null;
     }
   }

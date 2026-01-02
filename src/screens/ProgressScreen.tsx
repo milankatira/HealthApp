@@ -1,733 +1,291 @@
-import React, {useState, useEffect, useCallback} from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
   SafeAreaView,
   ScrollView,
-  RefreshControl,
-  Platform,
+  StatusBar,
   TouchableOpacity,
-  Dimensions,
+  LayoutAnimation,
 } from 'react-native';
-import {Text, useTheme, Surface, ProgressBar} from 'react-native-paper';
-import Animated, {
-  FadeInDown,
-  FadeInUp,
-  SlideInRight,
-  withSpring,
-  withTiming,
-  useAnimatedStyle,
-  useSharedValue,
-} from 'react-native-reanimated';
+import { Text, useTheme, Menu } from 'react-native-paper';
 import _MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 const MaterialCommunityIcons = _MaterialCommunityIcons as any;
-import {getUserGoals} from '../utils/storage';
-import stepCounter from '../services/stepCounter';
-import {useAppTheme} from '../context/ThemeContext';
-import {COLORS, SPACING, BORDER_RADIUS} from '../theme';
-
-const {width} = Dimensions.get('window');
+import { useAppTheme } from '../context/ThemeContext';
+import ReportStatsCard from '../components/ReportStatsCard';
+import ReportChart from '../components/ReportChart';
+import ReportCalendar from '../components/ReportCalendar';
+import stepCounterService, { DailyStepData } from '../services/enhancedStepCounter';
 
 const ProgressScreen = () => {
   const theme = useTheme();
-  const {isDarkMode} = useAppTheme();
-  const [weeklyData, setWeeklyData] = useState<any[]>([]);
-  const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
-  const [goals, setGoals] = useState({steps: 10000, calories: 500});
-  const [refreshing, setRefreshing] = useState(false);
+  const { isDarkMode } = useAppTheme();
+  const [chartType, setChartType] = useState<'Steps' | 'Time' | 'Calorie' | 'Distance'>('Steps');
+  const [rangeMenuVisible, setRangeMenuVisible] = useState(false);
+  const [selectedRange, setSelectedRange] = useState('This Week');
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  const fetchWeeklyData = useCallback(async () => {
-    const userGoals = await getUserGoals();
-    setGoals(userGoals);
-    try {
-      const weeklyStepData = await stepCounter.getWeeklySteps();
-      setWeeklyData(weeklyStepData);
-    } catch (err) {
-      console.error('Error fetching weekly data:', err);
+  // Dynamic Data States
+  const [stats, setStats] = useState({
+    totalSteps: 0,
+    time: '0h 0m',
+    calories: '0',
+    distance: '0.00'
+  });
+  const [chartData, setChartData] = useState<{ label: string; value: number }[]>([]);
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [calendarData, setCalendarData] = useState<{ [date: string]: { steps: number; goal: number } }>({});
+  const [sourceData, setSourceData] = useState<DailyStepData[]>([]);
+
+  const ranges = ['Today', 'This Week'];
+
+  const formatTime = (minutes: number) => {
+    const h = Math.floor(minutes / 60);
+    const m = Math.floor(minutes % 60);
+    return `${h}h ${m}m`;
+  };
+
+  // Fetch data for the selected range (Chart & Stats)
+  const loadRangeData = useCallback(async () => {
+    const now = new Date();
+    let startDate = new Date();
+    let endDate = new Date();
+    if (selectedDate) {
+      const d = new Date(selectedDate);
+      startDate = d;
+      endDate = d;
+    } else if (selectedRange === 'Today') {
+      startDate = now;
+      endDate = now;
+    } else if (selectedRange === 'This Week') {
+      // Get Monday of current week
+      const day = now.getDay();
+      const diff = now.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
+      startDate = new Date(now.setDate(diff));
+      endDate = new Date(now.setDate(startDate.getDate() + 6));
+    } else if (selectedRange === 'This Month') {
+      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+      endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
     }
+
+    let totalSteps = 0;
+    let totalTime = 0;
+    let totalCalories = 0;
+    let totalDistance = 0;
+
+    // OPTIMIZED: Use batch fetch instead of loop
+    const data = await stepCounterService.getStepsForDateRange(startDate, endDate);
+
+    for (const daily of data) {
+      if (daily) {
+        totalSteps += daily.steps;
+        totalTime += daily.activeMinutes || 0;
+        totalCalories += daily.calories || 0;
+        totalDistance += daily.distance || 0;
+      }
+    }
+
+    setSourceData(data);
+
+    // Update Stats
+    setStats({
+      totalSteps,
+      time: formatTime(totalTime),
+      calories: Math.round(totalCalories).toLocaleString(),
+      distance: (totalDistance / 1000).toFixed(2) // convert m to km
+    });
+
+  }, [selectedRange, selectedDate]);
+
+  useEffect(() => {
+    loadRangeData();
+  }, [loadRangeData]);
+
+  // Update Chart Data when sourceData or chartType changes
+  useEffect(() => {
+    if (sourceData.length === 0) {
+      setChartData([]);
+      return;
+    }
+
+    let mappedData: { label: string; value: number }[] = [];
+
+    // If data is too long (e.g. Month), take last 7 days for the chart to fit UI
+    // (User can select "This Week" for better view, or we implement scrolling later)
+    const chartSource =
+      selectedDate ? sourceData : (sourceData.length > 7 ? sourceData.slice(-7) : sourceData);
+
+    mappedData = chartSource.map(d => {
+      const date = new Date(d.date);
+      let val = 0;
+      switch (chartType) {
+        case 'Steps': val = d.steps; break;
+        case 'Time': val = d.activeMinutes || 0; break;
+        case 'Calorie': val = d.calories || 0; break;
+        case 'Distance': val = (d.distance || 0) / 1000; break; // km
+      }
+      return {
+        label: date.getDate().toString(),
+        value: val
+      };
+    });
+
+    setChartData(mappedData);
+  }, [sourceData, chartType, selectedDate, selectedRange]);
+
+  // Load Calendar Data
+  const loadCalendarData = useCallback(async (date: Date) => {
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const startDate = new Date(year, month, 1);
+    const endDate = new Date(year, month, daysInMonth);
+
+    // OPTIMIZED: Use batch fetch
+    const monthData = await stepCounterService.getStepsForDateRange(startDate, endDate);
+
+    const data: { [date: string]: { steps: number; goal: number } } = {};
+
+    monthData.forEach(daily => {
+      data[daily.date] = { steps: daily.steps, goal: 10000 };
+    });
+
+    setCalendarData(data);
   }, []);
 
   useEffect(() => {
-    fetchWeeklyData();
-  }, [fetchWeeklyData]);
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await fetchWeeklyData();
-    setRefreshing(false);
-  }, [fetchWeeklyData]);
-
-  const processDays = () => {
-    const days: any[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      date.setHours(0, 0, 0, 0);
-      const stepEntry = weeklyData.find((item: any) => {
-        const itemDate = new Date(item.date);
-        return (
-          itemDate.getDate() === date.getDate() &&
-          itemDate.getMonth() === date.getMonth()
-        );
-      });
-      const value = stepEntry ? stepEntry.steps || 0 : 0;
-      days.push({
-        date,
-        dayName: date.toLocaleDateString('en-US', {weekday: 'long'}),
-        shortName: date.toLocaleDateString('en-US', {weekday: 'short'}),
-        value,
-        achieved: value >= goals.steps,
-        distance: value * 0.00078,
-        calories: value * 0.04,
-      });
-    }
-    return days;
-  };
-
-  const dailyStats = processDays();
-  const today = dailyStats[6];
-  const totalSteps = dailyStats.reduce(
-    (acc: number, d: any) => acc + d.value,
-    0,
-  );
-  const totalCalories = dailyStats.reduce(
-    (acc: number, d: any) => acc + d.calories,
-    0,
-  );
-  const totalDistance = dailyStats.reduce(
-    (acc: number, d: any) => acc + d.distance,
-    0,
-  );
-  const avgSteps = Math.round(totalSteps / 7);
-  const activeDays = dailyStats.filter((d: any) => d.achieved).length;
-  const weeklyProgress = Math.min(totalSteps / (goals.steps * 7), 1);
-
-  const renderStatsCards = () => (
-    <View style={styles.statsGrid}>
-      <Animated.View entering={FadeInDown.delay(100).duration(600)}>
-        <StatCard
-          icon="foot-print"
-          value={totalSteps.toLocaleString()}
-          label="Total Steps"
-          color={COLORS.primary}
-          subValue={`${activeDays}/7 days`}
-          isDarkMode={isDarkMode}
-          theme={theme}
-        />
-      </Animated.View>
-      <Animated.View entering={FadeInDown.delay(150).duration(600)}>
-        <StatCard
-          icon="fire"
-          value={`${Math.round(totalCalories)}`}
-          label="Calories"
-          color={COLORS.accent}
-          subValue={`${totalDistance.toFixed(2)} km`}
-          isDarkMode={isDarkMode}
-          theme={theme}
-        />
-      </Animated.View>
-      <Animated.View entering={FadeInDown.delay(200).duration(600)}>
-        <StatCard
-          icon="chart-line"
-          value={avgSteps.toLocaleString()}
-          label="Daily Avg"
-          color={COLORS.secondary}
-          subValue="This week"
-          isDarkMode={isDarkMode}
-          theme={theme}
-        />
-      </Animated.View>
-      <Animated.View entering={FadeInDown.delay(250).duration(600)}>
-        <StatCard
-          icon="trophy-outline"
-          value={activeDays.toString()}
-          label="Goals Met"
-          color={COLORS.success}
-          subValue="This week"
-          isDarkMode={isDarkMode}
-          theme={theme}
-        />
-      </Animated.View>
-    </View>
-  );
-
-  const renderChart = () => {
-    const peakSteps = Math.max(
-      ...dailyStats.map((d: any) => d.value),
-      goals.steps,
-    );
-    const chartMax = peakSteps * 1.1;
-
-    return (
-      <View style={styles.chartContent}>
-        <View style={styles.chartHeader}>
-          <View>
-            <Text
-              variant="titleMedium"
-              style={[styles.chartTitle, {color: theme.colors.onSurface}]}>
-              Weekly Activity
-            </Text>
-            <Text
-              variant="bodySmall"
-              style={[
-                styles.chartSubtitle,
-                {color: theme.colors.onSurfaceVariant},
-              ]}>
-              {totalSteps.toLocaleString()} total steps
-            </Text>
-          </View>
-          <View style={styles.weeklyProgressContainer}>
-            <Text
-              variant="labelSmall"
-              style={[
-                styles.weeklyProgressLabel,
-                {color: theme.colors.onSurfaceVariant},
-              ]}>
-              Weekly Goal
-            </Text>
-            <ProgressBar
-              progress={weeklyProgress}
-              color={theme.colors.primary}
-              style={styles.weeklyProgressBar}
-            />
-          </View>
-        </View>
-
-        <View style={styles.chart}>
-          {dailyStats.map((day: any, index: number) => {
-            const barHeight = Math.max((day.value / chartMax) * 140, 4);
-            const isToday = index === 6;
-            const isSelected = selectedDayIndex === index;
-            const isAchieved = day.achieved;
-
-            return (
-              <TouchableOpacity
-                key={index}
-                style={styles.barColumn}
-                onPress={() => setSelectedDayIndex(isSelected ? null : index)}
-                activeOpacity={0.7}>
-                {isSelected && (
-                  <Animated.View
-                    entering={FadeInUp}
-                    style={[
-                      styles.tooltip,
-                      {
-                        backgroundColor: isAchieved
-                          ? theme.colors.primary
-                          : theme.colors.surfaceVariant,
-                      },
-                    ]}>
-                    <Text
-                      style={[
-                        styles.tooltipValue,
-                        {color: isDarkMode ? '#000' : '#fff'},
-                      ]}>
-                      {day.value.toLocaleString()}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.tooltipLabel,
-                        {
-                          color: isDarkMode
-                            ? 'rgba(0,0,0,0.6)'
-                            : 'rgba(255,255,255,0.6)',
-                        },
-                      ]}>
-                      steps
-                    </Text>
-                  </Animated.View>
-                )}
-                <View style={styles.barWrapper}>
-                  <Animated.View
-                    entering={FadeInUp.delay(index * 80).duration(600)}
-                    style={[
-                      styles.bar,
-                      {
-                        height: barHeight,
-                        backgroundColor: isToday
-                          ? theme.colors.primary
-                          : isAchieved
-                          ? COLORS.primaryLight
-                          : isDarkMode
-                          ? 'rgba(255,255,255,0.1)'
-                          : 'rgba(0,0,0,0.08)',
-                        borderRadius: isToday
-                          ? BORDER_RADIUS.sm
-                          : BORDER_RADIUS.full,
-                      },
-                    ]}
-                  />
-                  {isAchieved && !isToday && (
-                    <Animated.View
-                      entering={FadeInUp.delay(index * 80 + 300)}
-                      style={styles.checkmark}>
-                      <MaterialCommunityIcons
-                        name="check"
-                        size={10}
-                        color={COLORS.success}
-                      />
-                    </Animated.View>
-                  )}
-                </View>
-                <Text
-                  style={[
-                    styles.barLabel,
-                    isToday && {color: theme.colors.primary, fontWeight: '700'},
-                    {color: theme.colors.onSurfaceVariant},
-                  ]}>
-                  {day.shortName}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-    );
-  };
-
-  const renderSelectedDayDetails = () => {
-    if (selectedDayIndex === null || !dailyStats[selectedDayIndex]) return null;
-    const day = dailyStats[selectedDayIndex];
-    const dateStr = day.date.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric',
-    });
-
-    return (
-      <Animated.View
-        entering={FadeInDown.duration(400)}
-        style={styles.dayDetails}>
-        <View style={styles.dayDetailsHeader}>
-          <Text
-            variant="titleMedium"
-            style={[styles.dayDetailsTitle, {color: theme.colors.onSurface}]}>
-            {dateStr}
-          </Text>
-          <Text
-            variant="headlineSmall"
-            style={[styles.dayDetailsValue, {color: theme.colors.primary}]}>
-            {day.value.toLocaleString()} steps
-          </Text>
-        </View>
-        <View style={styles.dayDetailsRow}>
-          <View style={styles.dayDetailItem}>
-            <MaterialCommunityIcons
-              name="map-marker-distance"
-              size={20}
-              color={COLORS.secondary}
-            />
-            <Text
-              style={[styles.dayDetailValue, {color: theme.colors.onSurface}]}>
-              {day.distance.toFixed(2)} km
-            </Text>
-            <Text
-              style={[
-                styles.dayDetailLabel,
-                {color: theme.colors.onSurfaceVariant},
-              ]}>
-              Distance
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.dayDetailDivider,
-              {backgroundColor: theme.colors.outlineVariant},
-            ]}
-          />
-          <View style={styles.dayDetailItem}>
-            <MaterialCommunityIcons
-              name="fire"
-              size={20}
-              color={COLORS.accent}
-            />
-            <Text
-              style={[styles.dayDetailValue, {color: theme.colors.onSurface}]}>
-              {Math.round(day.calories)} kcal
-            </Text>
-            <Text
-              style={[
-                styles.dayDetailLabel,
-                {color: theme.colors.onSurfaceVariant},
-              ]}>
-              Calories
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.dayDetailDivider,
-              {backgroundColor: theme.colors.outlineVariant},
-            ]}
-          />
-          <View style={styles.dayDetailItem}>
-            <MaterialCommunityIcons
-              name={day.achieved ? 'check-circle' : 'circle-outline'}
-              size={20}
-              color={day.achieved ? COLORS.success : theme.colors.outline}
-            />
-            <Text
-              style={[styles.dayDetailValue, {color: theme.colors.onSurface}]}>
-              {day.achieved ? 'Yes' : 'No'}
-            </Text>
-            <Text
-              style={[
-                styles.dayDetailLabel,
-                {color: theme.colors.onSurfaceVariant},
-              ]}>
-              Goal Met
-            </Text>
-          </View>
-        </View>
-      </Animated.View>
-    );
-  };
+    loadCalendarData(currentMonth);
+  }, [currentMonth, loadCalendarData]);
 
   return (
-    <SafeAreaView
-      style={[styles.container, {backgroundColor: theme.colors.background}]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <StatusBar
+        barStyle={isDarkMode ? "light-content" : "dark-content"}
+        backgroundColor={theme.colors.background}
+      />
+
+      {/* Header */}
       <View style={styles.header}>
-        <Text
-          variant="headlineMedium"
-          style={[styles.title, {color: theme.colors.onBackground}]}>
-          Progress
-        </Text>
-        <Text
-          variant="bodyMedium"
-          style={[styles.subtitle, {color: theme.colors.onSurfaceVariant}]}>
-          Track your weekly achievements
-        </Text>
+        <View style={{ width: 24 }} />
+        <Text style={[styles.headerTitle, { color: theme.colors.onBackground }]}>Report</Text>
+        <TouchableOpacity>
+          <MaterialCommunityIcons name="dots-vertical" size={24} color={theme.colors.onBackground} />
+        </TouchableOpacity>
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
-          />
-        }>
-        {renderStatsCards()}
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Total Stats Card */}
+        <ReportStatsCard
+          totalSteps={stats.totalSteps}
+          time={stats.time}
+          calories={stats.calories}
+          distance={stats.distance}
+          selectedType={chartType}
+          onTypeChange={setChartType}
+        />
 
-        <Animated.View entering={FadeInDown.delay(300).duration(600)}>
-          <Surface
-            style={[
-              styles.chartCard,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.outlineVariant,
-              },
-            ]}
-            elevation={0}>
-            {renderChart()}
-          </Surface>
-        </Animated.View>
+        {/* Statistics Section */}
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>Statistics</Text>
+          <Menu
+            visible={rangeMenuVisible}
+            onDismiss={() => setRangeMenuVisible(false)}
+            anchor={
+              <TouchableOpacity
+                style={[styles.dropdownButton, { backgroundColor: theme.colors.surfaceVariant }]}
+                onPress={() => setRangeMenuVisible(true)}
+              >
+                <Text style={[styles.dropdownText, { color: theme.colors.onSurfaceVariant }]}>{selectedRange}</Text>
+                <MaterialCommunityIcons name="chevron-down" size={16} color={theme.colors.onSurfaceVariant} />
+              </TouchableOpacity>
+            }
+            contentStyle={{ backgroundColor: theme.colors.surface }}
+          >
+            {ranges.map((range) => (
+              <Menu.Item
+                key={range}
+                onPress={() => {
+                  setSelectedDate(null);
+                  setSelectedRange(range);
+                  setRangeMenuVisible(false);
+                }}
+                title={range}
+                titleStyle={{ color: selectedRange === range ? theme.colors.primary : theme.colors.onSurface }}
+              />
+            ))}
+          </Menu>
+        </View>
 
-        {renderSelectedDayDetails()}
+        <ReportChart
+          data={chartData}
+          type={chartType}
+          onTypeChange={setChartType}
+        />
 
-        <Animated.View
-          entering={FadeInDown.delay(400).duration(600)}
-          style={styles.achievementsSection}>
-          <Text
-            variant="titleMedium"
-            style={[styles.sectionTitle, {color: theme.colors.onBackground}]}>
-            Achievements
-          </Text>
-          <View style={styles.badgeRow}>
-            <AchievementBadge
-              earned={today.achieved}
-              icon="target"
-              label="Today's Goal"
-              color={COLORS.primary}
-              delay={500}
-              theme={theme}
-            />
-            <AchievementBadge
-              earned={dailyStats.slice(4, 7).every((d: any) => d.achieved)}
-              icon="fire"
-              label="3 Day Streak"
-              color={COLORS.accent}
-              delay={600}
-              theme={theme}
-            />
-            <AchievementBadge
-              earned={today.value >= goals.steps * 1.5}
-              icon="rocket-launch"
-              label="Apex Walker"
-              color={COLORS.secondary}
-              delay={700}
-              theme={theme}
-            />
-            <AchievementBadge
-              earned={activeDays >= 5}
-              icon="star"
-              label="5+ Days Active"
-              color={COLORS.success}
-              delay={800}
-              theme={theme}
-            />
-          </View>
-        </Animated.View>
+        {/* Your Progress Section */}
+        <View style={[styles.sectionHeader, { marginTop: 24 }]}>
+          <Text style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>Your Progress</Text>
+        </View>
 
-        <View style={styles.bottomSpacing} />
+        <ReportCalendar
+          currentMonth={currentMonth}
+          onMonthChange={setCurrentMonth}
+          dailyData={calendarData}
+          onSelectDate={(dateStr) => {
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            setSelectedDate(dateStr);
+            setSelectedRange('Today');
+          }}
+        />
+
+        {/* Bottom padding for tab bar */}
+        <View style={{ height: 100 }} />
       </ScrollView>
     </SafeAreaView>
   );
 };
 
-interface StatCardProps {
-  icon: string;
-  value: string;
-  label: string;
-  color: string;
-  subValue: string;
-  isDarkMode: boolean;
-  theme: any;
-}
-
-const StatCard: React.FC<StatCardProps> = ({
-  icon,
-  value,
-  label,
-  color,
-  subValue,
-  isDarkMode,
-  theme,
-}) => (
-  <Surface
-    style={[styles.statCard, {backgroundColor: theme.colors.surface}]}
-    elevation={0}>
-    <View
-      style={[
-        styles.statIconBg,
-        {backgroundColor: isDarkMode ? `${color}20` : `${color}15`},
-      ]}>
-      <MaterialCommunityIcons name={icon} size={20} color={color} />
-    </View>
-    <Text variant="headlineSmall" style={[styles.statValue, {color}]}>
-      {value}
-    </Text>
-    <Text
-      variant="labelSmall"
-      style={[styles.statLabel, {color: theme.colors.onSurfaceVariant}]}>
-      {label}
-    </Text>
-    <Text
-      variant="labelSmall"
-      style={[styles.statSubLabel, {color: theme.colors.onSurfaceVariant}]}>
-      {subValue}
-    </Text>
-  </Surface>
-);
-
-interface AchievementBadgeProps {
-  earned: boolean;
-  icon: string;
-  label: string;
-  color?: string;
-  delay: number;
-  theme: any;
-}
-
-const AchievementBadge = ({
-  earned,
-  icon,
-  label,
-  color,
-  delay,
-  theme,
-}: AchievementBadgeProps) => {
-  const activeColor = color || theme.colors.primary;
-  const scale = useSharedValue(earned ? 1 : 0.9);
-  const opacity = useSharedValue(earned ? 1 : 0.5);
-
-  useEffect(() => {
-    scale.value = withSpring(earned ? 1 : 0.9);
-    opacity.value = withTiming(earned ? 1 : 0.5, {duration: 300});
-  }, [earned]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{scale: scale.value}],
-    opacity: opacity.value,
-  }));
-
-  return (
-    <Animated.View
-      entering={SlideInRight.delay(delay).springify()}
-      style={[styles.badgeWrapper, animatedStyle]}>
-      <Surface
-        style={[
-          styles.badge,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: earned ? activeColor : theme.colors.outlineVariant,
-          },
-        ]}
-        elevation={earned ? 2 : 0}>
-        <View
-          style={[
-            styles.badgeIconBg,
-            {backgroundColor: earned ? `${activeColor}20` : 'transparent'},
-          ]}>
-          <MaterialCommunityIcons
-            name={icon}
-            size={24}
-            color={earned ? activeColor : theme.colors.onSurfaceVariant}
-          />
-        </View>
-        <Text
-          variant="labelSmall"
-          style={[
-            styles.badgeLabel,
-            {color: earned ? activeColor : theme.colors.onSurfaceVariant},
-          ]}>
-          {label}
-        </Text>
-        {earned && (
-          <View style={styles.badgeCheck}>
-            <MaterialCommunityIcons
-              name="check-circle"
-              size={12}
-              color={COLORS.success}
-            />
-          </View>
-        )}
-      </Surface>
-    </Animated.View>
-  );
-};
-
 const styles = StyleSheet.create({
-  container: {flex: 1},
+  container: {
+    flex: 1,
+  },
   header: {
-    padding: SPACING.lg,
-    paddingTop: Platform.OS === 'ios' ? SPACING.md : SPACING.xl,
-  },
-  title: {fontWeight: '800'},
-  subtitle: {marginTop: SPACING.xs},
-  scrollContent: {padding: SPACING.lg, paddingTop: 0},
-  statsGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-    marginBottom: SPACING.lg,
-  },
-  statCard: {
-    width: (width - SPACING.lg * 2 - SPACING.sm) / 2,
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.md,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.05)',
-  },
-  statIconBg: {
-    width: 36,
-    height: 36,
-    borderRadius: BORDER_RADIUS.md,
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: SPACING.sm,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
   },
-  statValue: {fontWeight: '800', fontSize: 20, marginBottom: 2},
-  statLabel: {fontWeight: '600', marginBottom: 2},
-  statSubLabel: {fontSize: 11, opacity: 0.7},
-  chartCard: {
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.lg,
-    borderWidth: 1,
-    marginBottom: SPACING.lg,
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
   },
-  chartContent: {},
-  chartHeader: {
+  content: {
+    paddingHorizontal: 24,
+    paddingTop: 8,
+  },
+  sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: SPACING.lg,
+    alignItems: 'center',
+    marginBottom: 16,
   },
-  chartTitle: {fontWeight: '700', marginBottom: 2},
-  chartSubtitle: {fontSize: 12},
-  weeklyProgressContainer: {alignItems: 'flex-end', width: 100},
-  weeklyProgressLabel: {fontSize: 10, marginBottom: 4},
-  weeklyProgressBar: {
-    height: 4,
-    borderRadius: BORDER_RADIUS.full,
-    width: '100%',
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
   },
-  chart: {
+  dropdownButton: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    height: 180,
-    paddingTop: SPACING.lg,
-  },
-  barColumn: {alignItems: 'center', flex: 1},
-  barWrapper: {alignItems: 'center', justifyContent: 'flex-end', height: 140},
-  bar: {width: 24},
-  barLabel: {fontSize: 11, marginTop: SPACING.sm, fontWeight: '500'},
-  tooltip: {
-    position: 'absolute',
-    top: -50,
-    paddingHorizontal: 10,
+    alignItems: 'center',
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: BORDER_RADIUS.md,
-    alignItems: 'center',
-    zIndex: 10,
+    borderRadius: 20,
+    gap: 4,
   },
-  tooltipValue: {fontSize: 14, fontWeight: '800'},
-  tooltipLabel: {fontSize: 10},
-  checkmark: {
-    position: 'absolute',
-    top: -8,
-    backgroundColor: '#fff',
-    borderRadius: BORDER_RADIUS.full,
-    padding: 2,
+  dropdownText: {
+    fontSize: 12,
   },
-  dayDetails: {marginBottom: SPACING.lg},
-  dayDetailsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: SPACING.md,
-  },
-  dayDetailsTitle: {fontWeight: '600'},
-  dayDetailsValue: {fontWeight: '800'},
-  dayDetailsRow: {
-    flexDirection: 'row',
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.md,
-  },
-  dayDetailItem: {flex: 1, alignItems: 'center'},
-  dayDetailDivider: {width: 1, height: '100%'},
-  dayDetailValue: {fontWeight: '700', marginTop: SPACING.xs},
-  dayDetailLabel: {fontSize: 11, marginTop: 2},
-  achievementsSection: {marginBottom: SPACING.lg},
-  sectionTitle: {fontWeight: '700', marginBottom: SPACING.md},
-  badgeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  badgeWrapper: {flex: 1},
-  badge: {
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.md,
-    alignItems: 'center',
-    borderWidth: 1,
-    height: 100,
-    justifyContent: 'center',
-  },
-  badgeIconBg: {
-    width: 40,
-    height: 40,
-    borderRadius: BORDER_RADIUS.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: SPACING.sm,
-  },
-  badgeLabel: {fontWeight: '600', textAlign: 'center', fontSize: 10},
-  badgeCheck: {position: 'absolute', top: 8, right: 8},
-  bottomSpacing: {height: SPACING.xxl},
 });
 
 export default ProgressScreen;

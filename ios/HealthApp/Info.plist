@@ -35,14 +35,21 @@
 	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-	  <!-- Do not change NSAllowsArbitraryLoads to true, or you will risk app rejection! -->
-		<key>NSAllowsArbitraryLoads</key>
+	  <key>NSAllowsArbitraryLoads</key>
 		<false/>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>HealthApp needs access to your health data to track your steps, distance, and calories burned.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>HealthApp needs permission to save your health data including steps and activity information.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>HealthApp uses motion data to accurately count your steps and track physical activity.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
+	<string>HealthApp uses your location to track walking distance and route information.</string>
+	<key>NSUserNotificationUsageDescription</key>
+	<string>HealthApp sends you notifications about step milestones, activity reminders, and daily progress updates to keep you motivated.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

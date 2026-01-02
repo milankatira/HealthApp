@@ -23,81 +23,65 @@ const youtubeApi = axios.create({
 });
 
 export const getEquipmentList = async () => {
-    try {
-        console.log('Fetching equipment list...');
-        const response = await exerciseApi.get('/list/equipment');
-        console.log('Equipment list fetch success:', response.data?.length, 'items');
-        return response.data || [];
-    } catch (error) {
-        console.error('Error fetching equipment list:', error);
-        throw error;
-    }
+  try {
+    const response = await exerciseApi.get('/list/equipment');
+    return response.data || [];
+  } catch (error) {
+    throw error;
+  }
 };
 
 export const getBodyPartList = async () => {
-    try {
-        console.log('Fetching body part list...');
-        const response = await exerciseApi.get('/exercises/bodyPartList');
-        console.log('Body part list fetch success:', response.data?.length, 'items');
-        return response.data || [];
-    } catch (error) {
-        console.error('Error fetching body part list:', error);
-        throw error;
-    }
+  try {
+    const response = await exerciseApi.get('/exercises/bodyPartList');
+    return response.data || [];
+  } catch (error) {
+    throw error;
+  }
 };
 
 export const getExercisesByBodyPart = async (bodyPart: string) => {
-    try {
-        console.log(`Fetching exercises for body part: ${bodyPart}`);
-        const response = await exerciseApi.get(`/exercises/bodyPart/${bodyPart}`);
-        console.log(`Exercises for ${bodyPart} fetch success:`, response.data?.length, 'items');
-        return response.data || [];
-    } catch (error) {
-        console.error(`Error fetching exercises for ${bodyPart}:`, error);
-        throw error;
-    }
+  try {
+    const response = await exerciseApi.get(`/exercises/bodyPart/${bodyPart}`);
+    return response.data || [];
+  } catch (error) {
+    throw error;
+  }
 };
 
 export const getExerciseById = async (id: string) => {
-    try {
-        console.log(`Fetching exercise details for ID: ${id}`);
-        const response = await exerciseApi.get(`/exercises/exercise/${id}`);
-        console.log(`Exercise ${id} fetch success`);
-        return response.data;
-    } catch (error) {
-        console.error(`Error fetching exercise ${id}:`, error);
-        throw error;
-    }
+  try {
+    const response = await exerciseApi.get(`/exercises/exercise/${id}`);
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
 };
 
 export const getExerciseImageSource = (id: string, resolution = '360') => {
-    return {
-        // Appending .gif at the end of the path hint to force Fresco's GIF decoder
-        uri: `https://${EXERCISE_API_HOST}/image?resolution=${resolution}&exerciseId=${id}&.gif`,
-        headers: {
-            'x-rapidapi-key': EXERCISE_API_KEY,
-            'x-rapidapi-host': EXERCISE_API_HOST,
-            'accept': 'image/gif', // Prioritize GIF for animation support
-        }
-    };
+  return {
+    uri: `https://${EXERCISE_API_HOST}/image?resolution=${resolution}&exerciseId=${id}&.gif`,
+    headers: {
+      'x-rapidapi-key': EXERCISE_API_KEY,
+      'x-rapidapi-host': EXERCISE_API_HOST,
+      accept: 'image/gif',
+    },
+  };
 };
 
 export const getExerciseImage = (id: string, resolution = '720') => {
-    return `https://${EXERCISE_API_HOST}/image?exerciseId=${id}&resolution=${resolution}`;
+  return `https://${EXERCISE_API_HOST}/image?exerciseId=${id}&resolution=${resolution}`;
 };
 
 export const searchYouTubeVideos = async (query: string) => {
-    try {
-        console.log(`Searching YouTube for: ${query}`);
-        const response = await youtubeApi.get('/search', {
-            params: { query },
-        });
-        console.log('YouTube search success:', response.data?.contents?.length || 0, 'results');
-        return response.data?.contents || [];
-    } catch (error) {
-        console.error('Error searching YouTube videos:', error);
-        return [];
-    }
+  try {
+    const response = await youtubeApi.get('/search', {
+      params: {query},
+    });
+    return response.data?.contents || [];
+  } catch (error) {
+    return [];
+  }
 };
 
 export const getExercisesByEquipment = async (equipment: string) => {
@@ -105,21 +89,17 @@ export const getExercisesByEquipment = async (equipment: string) => {
     const response = await exerciseApi.get(`/exercises/equipment/${equipment}`);
     return response.data;
   } catch (error) {
-    console.error(`Error fetching exercises for ${equipment}:`, error);
     throw error;
   }
 };
 
 export const getAllExercises = async (limit = 20) => {
   try {
-    console.log('Fetching all exercises with limit:', limit);
     const response = await exerciseApi.get('/exercises', {
-      params: { limit },
+      params: {limit},
     });
-    console.log('Exercises fetch success:', response.data?.length, 'items');
     return response.data || [];
   } catch (error) {
-    console.error('Error fetching all exercises:', error);
     throw error;
   }
 };

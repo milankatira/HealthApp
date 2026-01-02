@@ -6,7 +6,6 @@ import {
   DimensionValue,
   ViewStyle,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {useAppTheme} from '../context/ThemeContext';
 
 interface ShimmerProps {
@@ -15,50 +14,49 @@ interface ShimmerProps {
   style?: ViewStyle;
 }
 
-const AnimatedLinearGradient = Animated.createAnimatedComponent(LinearGradient);
-
 const Shimmer: React.FC<ShimmerProps> = ({
   width = '100%',
   height = '100%',
   style,
 }) => {
   const {isDarkMode} = useAppTheme();
-  const translateX = useRef(new Animated.Value(-200)).current;
+  const opacity = useRef(new Animated.Value(0.3)).current;
 
   useEffect(() => {
     const animation = Animated.loop(
-      Animated.timing(translateX, {
-        toValue: 200,
-        duration: 1200,
-        useNativeDriver: true,
-      }),
+      Animated.sequence([
+        Animated.timing(opacity, {
+          toValue: 0.7,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.3,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+      ]),
     );
     animation.start();
 
     return () => animation.stop();
-  }, [translateX]);
+  }, [opacity]);
 
   const backgroundColor = isDarkMode ? '#1E293B' : '#E2E8F0';
-  const highlightColor = isDarkMode ? '#334155' : '#F8FAFC';
 
   return (
-    <View style={[styles.container, {width, height, backgroundColor}, style]}>
-      <AnimatedLinearGradient
-        colors={[backgroundColor, highlightColor, backgroundColor]}
-        start={{x: 0, y: 0}}
-        end={{x: 1, y: 0}}
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            transform: [
-              {
-                translateX: translateX,
-              },
-            ],
-          },
-        ]}
-      />
-    </View>
+    <Animated.View
+      style={[
+        styles.container,
+        {
+          width,
+          height,
+          backgroundColor,
+          opacity,
+        },
+        style,
+      ]}
+    />
   );
 };
 

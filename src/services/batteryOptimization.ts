@@ -29,7 +29,6 @@ class BatteryOptimizationManager {
   }
 
   async initialize(): Promise<void> {
-    console.log('Initializing battery optimization manager');
     await this.loadSettings();
   }
 
@@ -257,10 +256,8 @@ class BatteryOptimizationManager {
 
     if (batteryLevel < 20) {
       this.settings.highAccuracyMode = false;
-      console.log('Switching to power saving mode due to low battery');
     } else if (batteryLevel > 80) {
       this.settings.highAccuracyMode = true;
-      console.log('Switching to high accuracy mode with sufficient battery');
     }
   }
 
